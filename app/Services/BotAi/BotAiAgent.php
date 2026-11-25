@@ -2,6 +2,7 @@
 
 namespace App\Services\BotAi;
 
+use App\Services\SiteSettingsService;
 use App\Models\BotConversation;
 use App\Services\BotCommerceService;
 use Illuminate\Support\Facades\Http;
@@ -30,7 +31,8 @@ class BotAiAgent
    */
   public function __construct(
     private readonly BotAiTools $tools,
-    private readonly BotCommerceService $bot
+    private readonly BotCommerceService $bot,
+    private readonly SiteSettingsService $settings
   ) {
   }
 
@@ -74,7 +76,7 @@ class BotAiAgent
       return ['etat' => self::STATE_HUMAN, 'text' => ''];
     }
 
-    if (!filled(config('services.anthropic.key'))) {
+    if (!filled($this->settings->anthropicKey())) {
       return $this->handoff($conversation, 'IA non configurée (ANTHROPIC_API_KEY manquante)');
     }
 
@@ -183,7 +185,7 @@ class BotAiAgent
   private function callClaude(array $system, array $history, bool $withTools): array
   {
     $payload = [
-      'model' => config('bot.ai.model'),
+      'model' => $this->settings->aiModel(),
       'max_tokens' => (int) config('bot.ai.max_tokens', 1024),
       'system' => $system,
       'messages' => $this->sanitize($history),
@@ -195,7 +197,7 @@ class BotAiAgent
     }
 
     $response = Http::withHeaders([
-      'x-api-key' => (string) config('services.anthropic.key'),
+      'x-api-key' => (string) $this->settings->anthropicKey(),
       'anthropic-version' => '2023-06-01',
     ])
       ->connectTimeout(5)

@@ -6,6 +6,7 @@ use App\Enums\AuthMode;
 use App\Enums\PaymentMethod;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -41,6 +42,18 @@ class SiteSettingsService
     'coming_soon_message' => 'Notre boutique en ligne de soins corporels premium ouvre très prochainement. La puissance d\'une lionne, la peau d\'une reine.',
     'coming_soon_launch_at' => null,
     'coming_soon_bypass_secret' => null,
+    'anthropic_api_key' => null,
+    'bot_ai_model' => null,
+  ];
+
+  /**
+   * Modèles Claude proposés dans l'admin.
+   *
+   * @var array<string, string>
+   */
+  public const AI_MODELS = [
+    'claude-haiku-4-5-20251001' => 'Claude Haiku 4.5 (rapide, le moins cher)',
+    'claude-sonnet-5-5' => 'Claude Sonnet 5.5 (plus fin, environ 2× plus cher)',
   ];
 
   /**
@@ -106,6 +119,79 @@ class SiteSettingsService
     }
 
     Cache::forget(self::CACHE_KEY);
+  }
+
+  /**
+   * Clé de l'API Claude : celle saisie dans l'admin (chiffrée en base), sinon celle du .env.
+   *
+   * @return string|null Clé en clair, ou null si aucune
+   */
+  public function anthropicKey(): ?string
+  {
+    $stored = $this->get('anthropic_api_key');
+
+    if (is_string($stored) && $stored !== '') {
+      try {
+        return Crypt::decryptString($stored);
+      } catch (\Throwable) {
+        // Clé illisible (APP_KEY changée) : on retombe sur le .env.
+      }
+    }
+
+    $env = config('services.anthropic.key');
+
+    return filled($env) ? (string) $env : null;
+  }
+
+  /**
+   * Enregistre une nouvelle clé Claude, chiffrée.
+   *
+   * @param string|null $key Clé en clair ; null efface la clé de l'admin (retour au .env)
+   * @return void
+   */
+  public function setAnthropicKey(?string $key): void
+  {
+    $this->setMany(['anthropic_api_key' => filled($key) ? Crypt::encryptString(trim((string) $key)) : null]);
+  }
+
+  /**
+   * Quatre derniers caractères de la clé active, pour la reconnaître sans l'afficher.
+   *
+   * @return string|null Fin de clé
+   */
+  public function anthropicKeyHint(): ?string
+  {
+    $key = $this->anthropicKey();
+
+    return $key ? '…' . mb_substr($key, -4) : null;
+  }
+
+  /**
+   * Indique d'où vient la clé active : admin, .env ou aucune.
+   *
+   * @return string admin|env|none
+   */
+  public function anthropicKeySource(): string
+  {
+    $stored = $this->get('anthropic_api_key');
+
+    if (is_string($stored) && $stored !== '') {
+      return 'admin';
+    }
+
+    return filled(config('services.anthropic.key')) ? 'env' : 'none';
+  }
+
+  /**
+   * Modèle Claude : celui choisi dans l'admin, sinon BOT_AI_MODEL.
+   *
+   * @return string Identifiant du modèle
+   */
+  public function aiModel(): string
+  {
+    $model = $this->get('bot_ai_model');
+
+    return is_string($model) && $model !== '' ? $model : (string) config('bot.ai.model');
   }
 
   /**

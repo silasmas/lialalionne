@@ -85,8 +85,8 @@ class BotReplyController extends Controller
 
     return response()->json([
       'config' => [
-        'anthropic_key' => filled(config('services.anthropic.key')),
-        'model' => config('bot.ai.model'),
+        'anthropic_key' => filled(app(\App\Services\SiteSettingsService::class)->anthropicKey()),
+        'model' => app(\App\Services\SiteSettingsService::class)->aiModel(),
         'whatsapp_cloud' => $whatsapp->isConfigured(),
       ],
       'conversation' => $conversation ? [

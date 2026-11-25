@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Page admin de configuration boutique (auth client et paiements).
@@ -48,7 +49,8 @@ class ShopSettings extends Page
    */
   public function mount(SiteSettingsService $settings): void
   {
-    $this->form->fill($settings->all());
+    // La clé de l'IA n'est jamais renvoyée au navigateur : le champ reste vide.
+    $this->form->fill(array_replace($settings->all(), ['anthropic_api_key' => null]));
   }
 
   /**
@@ -160,6 +162,67 @@ class ShopSettings extends Page
             ->label('Afficher le bouton WhatsApp flottant sur le site')
             ->default(true),
         ]),
+      Section::make('Intelligence artificielle (conseillère Chez Lia)')
+        ->description('Clé de l\'API Claude (console.anthropic.com → API Keys). Sans clé valide, chaque message WhatsApp est transféré à l\'équipe et le bot se tait.')
+        ->schema([
+          TextInput::make('anthropic_api_key')
+            ->label('Clé API Claude')
+            ->password()
+            ->revealable(false)
+            ->autocomplete('off')
+            ->maxLength(300)
+            ->placeholder('sk-ant-…')
+            ->helperText(fn (SiteSettingsService $settings) => match ($settings->anthropicKeySource()) {
+              'admin' => 'Clé enregistrée ici (' . $settings->anthropicKeyHint() . '). Laissez vide pour la garder.',
+              'env' => 'Clé du fichier .env utilisée (' . $settings->anthropicKeyHint() . '). Saisissez-en une ici pour la remplacer.',
+              default => 'Aucune clé : la conseillère IA est arrêtée.',
+            }),
+          Select::make('bot_ai_model')
+            ->label('Modèle')
+            ->options(SiteSettingsService::AI_MODELS)
+            ->placeholder('Celui du .env (BOT_AI_MODEL)'),
+          Actions::make([
+            Action::make('testAiKey')
+              ->label('Tester la clé')
+              ->icon(Heroicon::OutlinedShieldCheck)
+              ->color('gray')
+              ->action(function (SiteSettingsService $settings): void {
+                $typed = trim((string) ($this->data['anthropic_api_key'] ?? ''));
+                $key = $typed !== '' ? $typed : $settings->anthropicKey();
+
+                if (!filled($key)) {
+                  Notification::make()->danger()->title('Aucune clé à tester')->send();
+
+                  return;
+                }
+
+                try {
+                  $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])
+                    ->acceptJson()->timeout(15)->get('https://api.anthropic.com/v1/models', ['limit' => 1]);
+                } catch (\Throwable $exception) {
+                  Notification::make()->danger()->title('API Claude injoignable')->body(mb_substr($exception->getMessage(), 0, 200))->send();
+
+                  return;
+                }
+
+                $response->successful()
+                  ? Notification::make()->success()->title('Clé valide')->body('La conseillère IA peut répondre.')->send()
+                  : Notification::make()->danger()->title('Clé refusée (' . $response->status() . ')')
+                    ->body((string) ($response->json('error.message') ?? 'Vérifiez la clé sur console.anthropic.com.'))->persistent()->send();
+              }),
+            Action::make('clearAiKey')
+              ->label('Effacer la clé enregistrée ici')
+              ->color('danger')
+              ->link()
+              ->visible(fn (SiteSettingsService $settings) => $settings->anthropicKeySource() === 'admin')
+              ->requiresConfirmation()
+              ->modalDescription('La clé du fichier .env sera de nouveau utilisée, s\'il y en a une.')
+              ->action(function (SiteSettingsService $settings): void {
+                $settings->setAnthropicKey(null);
+                Notification::make()->success()->title('Clé effacée')->send();
+              }),
+          ]),
+        ]),
     ]);
   }
 
@@ -172,7 +235,16 @@ class ShopSettings extends Page
   public function save(SiteSettingsService $settings): void
   {
     $data = $this->form->getState();
+
+    // Clé de l'IA : chiffrée, et seulement si une nouvelle a été saisie.
+    $key = trim((string) ($data['anthropic_api_key'] ?? ''));
+    unset($data['anthropic_api_key']);
     $settings->setMany($data);
+
+    if ($key !== '') {
+      $settings->setAnthropicKey($key);
+      $this->data['anthropic_api_key'] = null;
+    }
 
     Notification::make()
       ->success()
