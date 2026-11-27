@@ -423,4 +423,96 @@ class SiteSettingsService
 
     return $secret ? (string) $secret : null;
   }
+
+  /**
+   * Code marchand FlexPay : celui saisi dans l'admin (base), sinon FLEXPAY_MARCHAND du .env.
+   *
+   * @return string|null Code marchand
+   */
+  public function flexPayMerchant(): ?string
+  {
+    return $this->flexPayValue('flexpay_merchant', 'services.flexpay.merchant');
+  }
+
+  /**
+   * Jeton de l'API FlexPay : celui de la base (en clair ou chiffré), sinon FLEXPAY_API_TOKEN du .env.
+   *
+   * @return string|null Jeton
+   */
+  public function flexPayApiToken(): ?string
+  {
+    $stored = $this->get('flexpay_api_token');
+
+    if (is_string($stored) && trim($stored) !== '') {
+      try {
+        return Crypt::decryptString($stored);
+      } catch (\Throwable) {
+        return trim($stored);
+      }
+    }
+
+    $env = config('services.flexpay.token');
+
+    return filled($env) ? (string) $env : null;
+  }
+
+  /**
+   * Adresse FlexPay des demandes Mobile Money.
+   *
+   * @return string Adresse
+   */
+  public function flexPayGatewayMobile(): string
+  {
+    return (string) $this->flexPayValue('flexpay_gateway_mobile', 'services.flexpay.gateway_mobile');
+  }
+
+  /**
+   * Adresse FlexPay du paiement par carte.
+   *
+   * @return string Adresse
+   */
+  public function flexPayGatewayCard(): string
+  {
+    return (string) $this->flexPayValue('flexpay_gateway_card', 'services.flexpay.gateway_card');
+  }
+
+  /**
+   * Adresse FlexPay de vérification d'un paiement.
+   *
+   * @return string Adresse
+   */
+  public function flexPayGatewayCheck(): string
+  {
+    return (string) $this->flexPayValue('flexpay_gateway_check', 'services.flexpay.gateway_check');
+  }
+
+  /**
+   * FlexPay est prêt quand le marchand et le jeton sont renseignés (base ou .env).
+   *
+   * @return bool Vrai si prêt
+   */
+  public function isFlexPayConfigured(): bool
+  {
+    return filled($this->flexPayMerchant()) && filled($this->flexPayApiToken());
+  }
+
+  /**
+   * Réglage FlexPay : la valeur de la base si elle est remplie, sinon celle de la configuration.
+   *
+   * @param string $key Clé en base
+   * @param string $config Clé de configuration
+   * @return string|null Valeur
+   */
+  private function flexPayValue(string $key, string $config): ?string
+  {
+    $stored = $this->get($key);
+
+    if (is_string($stored) && trim($stored) !== '') {
+      return trim($stored);
+    }
+
+    $fallback = config($config);
+
+    return filled($fallback) ? (string) $fallback : null;
+  }
 }
