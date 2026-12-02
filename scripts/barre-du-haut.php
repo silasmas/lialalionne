@@ -13,11 +13,8 @@ if (!is_file($file)) {
 
 $source = file_get_contents($file);
 
-if (str_contains($source, 'Barre du haut : fond noir')) {
-  exit("Déjà installé, rien à faire.\n");
-}
-
-$css = <<<'CSS'
+$blocks = [
+  'Barre du haut : fond noir' => <<<'CSS'
 
     /* Barre du haut : fond noir, donc texte clair (sinon l'adresse, « Comparer » et « Mon compte » sont invisibles). */
     .top-header .contact_detail li,
@@ -39,7 +36,54 @@ $css = <<<'CSS'
       background-color: rgba(247, 240, 228, .35);
     }
 
-CSS;
+CSS,
+  'Sélecteur de monnaie : un libellé' => <<<'CSS'
+
+    /* Sélecteur de monnaie : un libellé et un cadre doré, pour qu'on voie qu'il se clique. */
+    .top-header .d-flex > div:first-child {
+      display: flex;
+      align-items: center;
+    }
+
+    .top-header .d-flex > div:first-child::before {
+      content: 'Devise';
+      color: #f7f0e4;
+      font-size: 13px;
+      margin-right: 8px;
+      opacity: .85;
+    }
+
+    .top-header .dd.ddcommon {
+      width: auto !important;
+      min-width: 92px;
+      border: 1px solid #C5A059;
+      border-radius: 999px;
+      padding: 2px 26px 2px 14px;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .top-header .dd.ddcommon:hover {
+      background: rgba(197, 160, 89, .18);
+    }
+
+    .top-header .ddcommon .ddTitle .ddlabel {
+      color: #f7f0e4 !important;
+      font-weight: 600;
+    }
+
+    .top-header .ddcommon .ddArrow::before {
+      color: #C5A059 !important;
+    }
+
+CSS,
+];
+
+$missing = array_filter($blocks, fn (string $marker): bool => !str_contains($source, $marker), ARRAY_FILTER_USE_KEY);
+
+if ($missing === []) {
+  exit("Déjà installé, rien à faire.\n");
+}
 
 $at = strripos($source, '</style>');
 
@@ -47,7 +91,7 @@ if ($at === false) {
   exit("ARRET : pas de balise </style> dans ce fichier, rien n'a été modifié.\n");
 }
 
-copy($file, $file.'.avant-barre');
-file_put_contents($file, substr($source, 0, $at).ltrim($css, "\n").'  '.substr($source, $at));
+copy($file, $file.'.avant-barre-'.date('His'));
+file_put_contents($file, substr($source, 0, $at).ltrim(implode('', $missing), "\n").'  '.substr($source, $at));
 
-echo "barre OK (sauvegarde : ".basename($file).".avant-barre)\n";
+echo "barre OK : ".count($missing)." bloc(s) ajouté(s)\n";

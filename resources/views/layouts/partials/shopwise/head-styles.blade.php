@@ -582,6 +582,43 @@
       background-color: rgba(247, 240, 228, .35);
     }
 
+    /* Sélecteur de monnaie : un libellé et un cadre doré, pour qu'on voie qu'il se clique. */
+    .top-header .d-flex > div:first-child {
+      display: flex;
+      align-items: center;
+    }
+
+    .top-header .d-flex > div:first-child::before {
+      content: 'Devise';
+      color: #f7f0e4;
+      font-size: 13px;
+      margin-right: 8px;
+      opacity: .85;
+    }
+
+    .top-header .dd.ddcommon {
+      width: auto !important;
+      min-width: 92px;
+      border: 1px solid #C5A059;
+      border-radius: 999px;
+      padding: 2px 26px 2px 14px;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .top-header .dd.ddcommon:hover {
+      background: rgba(197, 160, 89, .18);
+    }
+
+    .top-header .ddcommon .ddTitle .ddlabel {
+      color: #f7f0e4 !important;
+      font-weight: 600;
+    }
+
+    .top-header .ddcommon .ddArrow::before {
+      color: #C5A059 !important;
+    }
+
     a:hover,
     .text_default,
     .product_title a:hover,
