@@ -114,11 +114,11 @@ class HomeSlideTest extends TestCase
    *
    * @return void
    */
-      ->assertDontSee('social_white lia-social', false)
+  public function testFooterShowsConfiguredSocialLinksAndLocalPaymentMeans(): void
   {
     $this->get(route('home'))
       ->assertOk()
-      ->assertDontSee('lia-social__text', false)
+      ->assertDontSee('social_white lia-social', false)
       ->assertSee('Orange Money')
       ->assertDontSee('paypal.png', false)
       ->assertDontSee('discover.png', false)
