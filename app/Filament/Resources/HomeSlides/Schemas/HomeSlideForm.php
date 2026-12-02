@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\HomeSlides\Schemas;
 
 use App\Enums\SlideMediaType;
+use App\Models\Category;
+use App\Models\Product;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -10,6 +12,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 /**
@@ -93,10 +96,27 @@ class HomeSlideForm
               ->label('Libellé du bouton')
               ->maxLength(80)
               ->helperText('Laisser vide pour masquer le bouton.'),
+            Select::make('button_target')
+              ->label('Page de destination du bouton')
+              ->options(fn (): array => self::linkOptions())
+              ->searchable()
+              ->placeholder('Choisir une page, une catégorie ou un produit…')
+              ->live()
+              ->dehydrated(false)
+              ->afterStateHydrated(function (Select $component, Get $get): void {
+                $url = (string) $get('button_url');
+                $component->state(self::knowsLink($url) ? $url : null);
+              })
+              ->afterStateUpdated(function (?string $state, Set $set): void {
+                if (filled($state)) {
+                  $set('button_url', $state);
+                }
+              })
+              ->helperText('Le lien ci-contre se remplit tout seul.'),
             TextInput::make('button_url')
               ->label('Lien du bouton')
               ->maxLength(255)
-              ->helperText('Chemin interne (/boutique) ou URL complète (https://…).'),
+              ->helperText('Rempli par la liste. Pour un autre lien (WhatsApp, site externe), saisissez-le ici : https://…'),
             TextInput::make('sort_order')
               ->label('Ordre d\'affichage')
               ->numeric()
@@ -145,5 +165,71 @@ class HomeSlideForm
     }
 
     return (string) $mediaType;
+  }
+
+  /**
+   * Pages vers lesquelles un bouton de slide peut mener, par groupe (lien => libellé).
+   *
+   * @return array<string, array<string, string>> Options groupées
+   */
+  public static function linkOptions(): array
+  {
+    $options = [
+      'Pages du site' => [
+        '/boutique' => 'Boutique (tous les produits)',
+        '/boutique?selection=nouveautes' => 'Boutique — Nouveautés',
+        '/boutique?selection=offres' => 'Boutique — Offres spéciales',
+        '/a-propos' => 'À propos',
+        '/panier' => 'Panier',
+        '/connexion' => 'Connexion',
+        '/inscription' => 'Créer un compte',
+        '/mon-compte' => 'Mon compte',
+        '/' => 'Accueil',
+      ],
+    ];
+
+    try {
+      $categories = Category::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']);
+      $products = Product::query()->where('is_active', true)->orderBy('name')->get(['name', 'slug']);
+    } catch (\Throwable) {
+      return $options;
+    }
+
+    if ($categories->isNotEmpty()) {
+      $options['Catégories'] = $categories->mapWithKeys(fn (Category $c): array => ['/boutique?categorie='.$c->id => 'Catégorie — '.$c->name])->all();
+    }
+
+    try {
+      $whatsapp = app(\App\Services\SiteSettingsService::class)->whatsappUrl();
+    } catch (\Throwable) {
+      $whatsapp = null;
+    }
+
+    if (filled($whatsapp)) {
+      $options['Pages du site'][$whatsapp] = 'WhatsApp — écrire à la conseillère';
+    }
+
+    if ($products->isNotEmpty()) {
+      $options['Produits'] = $products->mapWithKeys(fn (Product $p): array => ['/produits/'.$p->slug => 'Produit — '.$p->name])->all();
+    }
+
+    return $options;
+  }
+
+  /**
+   * Indique si un lien fait partie de la liste proposée.
+   *
+   * @param string $url Lien enregistré
+   * @return bool Vrai si la liste le contient
+   */
+  private static function knowsLink(string $url): bool
+  {
+    foreach (self::linkOptions() as $group) {
+      if (array_key_exists($url, $group)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }

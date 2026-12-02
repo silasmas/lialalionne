@@ -54,6 +54,26 @@ class HomeSlideTest extends TestCase
   }
 
   /**
+   * Vérifie que le formulaire propose les pages, les catégories et les produits actifs comme liens de bouton.
+   *
+   * @return void
+   */
+  public function testSlideFormListsThePagesCategoriesAndProductsAsButtonLinks(): void
+  {
+    $category = \App\Models\Category::query()->create(['name' => 'Soins corps', 'slug' => 'soins-corps', 'is_active' => true]);
+    $base = ['category_id' => $category->id, 'price' => 22, 'stock' => 5, 'track_stock' => true];
+    \App\Models\Product::query()->create($base + ['name' => 'Bio Maca', 'slug' => 'bio-maca', 'sku' => 'T-1', 'is_active' => true]);
+    \App\Models\Product::query()->create($base + ['name' => 'Ancien produit', 'slug' => 'ancien', 'sku' => 'T-2', 'is_active' => false]);
+
+    $options = \App\Filament\Resources\HomeSlides\Schemas\HomeSlideForm::linkOptions();
+
+    $this->assertSame('Boutique (tous les produits)', $options['Pages du site']['/boutique']);
+    $this->assertSame('Catégorie — Soins corps', $options['Catégories']['/boutique?categorie='.$category->id]);
+    $this->assertSame('Produit — Bio Maca', $options['Produits']['/produits/bio-maca']);
+    $this->assertArrayNotHasKey('/produits/ancien', $options['Produits']);
+  }
+
+  /**
    * Vérifie qu'un slide vidéo d'animation est rendu sur l'accueil.
    *
    * @return void
