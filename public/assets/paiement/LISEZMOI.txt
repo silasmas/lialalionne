@@ -1,0 +1,3 @@
+Déposez ici les logos officiels des moyens de paiement, fournis par l'opérateur ou par FlexPay.
+Nom du fichier = code de l'opérateur : mpesa, airtel, orange, afrimoney (png, svg, webp ou jpg).
+Exemple : mpesa.png. Sans fichier, le pied de page affiche le nom de l'opérateur.

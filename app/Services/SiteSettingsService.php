@@ -443,20 +443,20 @@ class SiteSettingsService
   /**
    * Réseaux sociaux proposés dans l'admin (clé de réglage => nom, icône).
    *
-   * @var array<string, array{label: string, icon: string|null, text: string|null}>
+   * @var array<string, array{label: string, brand: string}>
    */
   public const SOCIAL_NETWORKS = [
-    'social_facebook_url' => ['label' => 'Facebook', 'icon' => 'fab fa-facebook-f', 'text' => null],
-    'social_instagram_url' => ['label' => 'Instagram', 'icon' => 'fab fa-instagram', 'text' => null],
-    'social_tiktok_url' => ['label' => 'TikTok', 'icon' => 'fas fa-music', 'text' => null],
-    'social_youtube_url' => ['label' => 'YouTube', 'icon' => 'fab fa-youtube', 'text' => null],
-    'social_x_url' => ['label' => 'X (Twitter)', 'icon' => null, 'text' => 'X'],
+    'social_facebook_url' => ['label' => 'Facebook', 'brand' => 'facebook'],
+    'social_instagram_url' => ['label' => 'Instagram', 'brand' => 'instagram'],
+    'social_tiktok_url' => ['label' => 'TikTok', 'brand' => 'tiktok'],
+    'social_youtube_url' => ['label' => 'YouTube', 'brand' => 'youtube'],
+    'social_x_url' => ['label' => 'X (Twitter)', 'brand' => 'x'],
   ];
 
   /**
    * Liens des réseaux sociaux renseignés dans l'admin (les champs vides ne sont pas affichés).
    *
-   * @return list<array{label: string, icon: string|null, text: string|null, url: string}> Liens à afficher
+   * @return list<array{label: string, brand: string, url: string}> Liens à afficher
    */
   public function socialLinks(): array
   {
