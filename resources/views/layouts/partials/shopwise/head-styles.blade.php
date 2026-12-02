@@ -619,6 +619,12 @@
       color: #C5A059 !important;
     }
 
+    /* Fenêtre « Sélection vedette » : la photo du produit passait derrière le fond noir. */
+    .featured-welcome-media .featured-welcome-image {
+      position: relative;
+      z-index: 0 !important;
+    }
+
     a:hover,
     .text_default,
     .product_title a:hover,

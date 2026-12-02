@@ -77,6 +77,15 @@ CSS,
     }
 
 CSS,
+  'Sélection vedette » : la photo' => <<<'CSS'
+
+    /* Fenêtre « Sélection vedette » : la photo du produit passait derrière le fond noir. */
+    .featured-welcome-media .featured-welcome-image {
+      position: relative;
+      z-index: 0 !important;
+    }
+
+CSS,
 ];
 
 $missing = array_filter($blocks, fn (string $marker): bool => !str_contains($source, $marker), ARRAY_FILTER_USE_KEY);
