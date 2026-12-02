@@ -92,7 +92,7 @@
   .lia-cine__content > * { will-change: transform; }
   .lia-cine__kicker { margin: 0; padding: 8px 20px; border: 2px solid #d4a853; border-radius: 999px; color: #d4a853; font-size: clamp(12px, 1.1vw, 15px);
     font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
-  .lia-cine__title { margin: 0; max-width: 9em; font-family: 'Anton', 'Oswald', 'Impact', sans-serif; font-weight: 400; font-size: clamp(44px, 8.2vw, 128px);
+  .lia-cine__title { margin: 0; max-width: min(9em, 44vw); font-family: 'Anton', 'Oswald', 'Impact', sans-serif; font-weight: 400; font-size: clamp(40px, 6vw, 104px);
     line-height: .98; letter-spacing: .01em; text-transform: uppercase; color: #f7f0e4; }
   .lia-cine__button { display: inline-flex; align-items: center; margin-top: 10px; padding: 16px 34px; border-radius: 999px; background: #d4a853; color: #0d0b09;
     font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: background .2s ease; }
@@ -115,6 +115,7 @@
   @media (max-width: 767px) {
     .lia-cine { height: min(78vh, 620px); }
     .lia-cine__content { justify-content: flex-end; padding-bottom: 84px; }
+    .lia-cine__title { max-width: 100%; font-size: clamp(38px, 11vw, 64px); }
     .lia-cine__veil { background: linear-gradient(0deg, rgba(var(--tint), .96) 0%, rgba(var(--tint), .8) 38%, rgba(var(--tint), 0) 74%); }
     .lia-cine__arrow { display: none; }
   }
