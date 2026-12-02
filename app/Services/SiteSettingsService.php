@@ -43,6 +43,11 @@ class SiteSettingsService
     'coming_soon_launch_at' => null,
     'coming_soon_bypass_secret' => null,
     'home_slider_template' => 'classic',
+    'social_facebook_url' => null,
+    'social_instagram_url' => null,
+    'social_tiktok_url' => null,
+    'social_youtube_url' => null,
+    'social_x_url' => null,
     'anthropic_api_key' => null,
     'bot_ai_model' => null,
   ];
@@ -433,6 +438,39 @@ class SiteSettingsService
     $secret = $this->get('coming_soon_bypass_secret');
 
     return $secret ? (string) $secret : null;
+  }
+
+  /**
+   * Réseaux sociaux proposés dans l'admin (clé de réglage => nom, icône).
+   *
+   * @var array<string, array{label: string, icon: string|null, text: string|null}>
+   */
+  public const SOCIAL_NETWORKS = [
+    'social_facebook_url' => ['label' => 'Facebook', 'icon' => 'fab fa-facebook-f', 'text' => null],
+    'social_instagram_url' => ['label' => 'Instagram', 'icon' => 'fab fa-instagram', 'text' => null],
+    'social_tiktok_url' => ['label' => 'TikTok', 'icon' => 'fas fa-music', 'text' => null],
+    'social_youtube_url' => ['label' => 'YouTube', 'icon' => 'fab fa-youtube', 'text' => null],
+    'social_x_url' => ['label' => 'X (Twitter)', 'icon' => null, 'text' => 'X'],
+  ];
+
+  /**
+   * Liens des réseaux sociaux renseignés dans l'admin (les champs vides ne sont pas affichés).
+   *
+   * @return list<array{label: string, icon: string|null, text: string|null, url: string}> Liens à afficher
+   */
+  public function socialLinks(): array
+  {
+    $links = [];
+
+    foreach (self::SOCIAL_NETWORKS as $key => $network) {
+      $url = trim((string) $this->get($key));
+
+      if (preg_match('#^https?://#i', $url) === 1) {
+        $links[] = $network + ['url' => $url];
+      }
+    }
+
+    return $links;
   }
 
   /**

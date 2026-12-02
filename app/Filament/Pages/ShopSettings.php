@@ -84,6 +84,16 @@ class ShopSettings extends Page
             ->selectablePlaceholder(false)
             ->required(),
         ]),
+      Section::make('Réseaux sociaux')
+        ->description('Les icônes du pied de page. Un champ laissé vide n\'affiche pas l\'icône.')
+        ->schema(collect(SiteSettingsService::SOCIAL_NETWORKS)->map(
+          fn (array $network, string $key): TextInput => TextInput::make($key)
+            ->label($network['label'])
+            ->url()
+            ->maxLength(255)
+            ->placeholder('https://…')
+        )->values()->all())
+        ->columns(2),
       Section::make('Authentification client')
         ->description('Mode de connexion et d\'inscription sur la boutique.')
         ->schema([

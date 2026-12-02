@@ -28,6 +28,23 @@ class ComparePage extends Component
   }
 
   /**
+   * Remplit la comparaison avec les produits vedettes, quand la cliente n'a encore rien choisi.
+   *
+   * @param CompareService $compareService Service comparaison
+   * @return void
+   */
+  public function compareFeatured(CompareService $compareService): void
+  {
+    Product::query()
+      ->where('is_active', true)
+      ->orderByDesc('is_featured')
+      ->orderBy('name')
+      ->limit(4)
+      ->get()
+      ->each(fn (Product $product) => $compareService->add($product));
+  }
+
+  /**
    * Vide toute la liste de comparaison.
    *
    * @param CompareService $compareService Service comparaison

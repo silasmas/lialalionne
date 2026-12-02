@@ -110,6 +110,53 @@ class HomeSlideTest extends TestCase
   }
 
   /**
+   * Vérifie que le pied de page n'affiche que les réseaux sociaux renseignés, et les bons moyens de paiement.
+   *
+   * @return void
+   */
+      ->assertDontSee('social_white lia-social', false)
+  {
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertDontSee('lia-social__text', false)
+      ->assertSee('Orange Money')
+      ->assertDontSee('paypal.png', false)
+      ->assertDontSee('discover.png', false)
+      ->assertDontSee('amarican_express.png', false);
+
+    app(\App\Services\SiteSettingsService::class)->setMany([
+      'social_facebook_url' => 'https://facebook.com/lialalionne',
+      'social_x_url' => 'https://x.com/lialalionne',
+      'social_tiktok_url' => 'pas-un-lien',
+    ]);
+
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertSee('https://facebook.com/lialalionne', false)
+      ->assertSee('https://x.com/lialalionne', false)
+      ->assertDontSee('pas-un-lien', false);
+  }
+
+  /**
+   * Vérifie que la page Comparer vide explique quoi faire et peut se remplir avec les produits vedettes.
+   *
+   * @return void
+   */
+  public function testEmptyComparePageExplainsAndCanStartWithFeaturedProducts(): void
+  {
+    $category = \App\Models\Category::query()->create(['name' => 'Soins corps', 'slug' => 'soins-corps', 'is_active' => true]);
+    \App\Models\Product::query()->create(['category_id' => $category->id, 'price' => 22, 'stock' => 5, 'track_stock' => true,
+      'name' => 'Bio Maca', 'slug' => 'bio-maca', 'sku' => 'T-1', 'is_active' => true, 'is_featured' => true]);
+
+    $this->get(route('shop.compare'))->assertOk()->assertSee('pas encore choisi de produits à comparer');
+
+    \Livewire\Livewire::test(\App\Livewire\Shop\ComparePage::class)
+      ->call('compareFeatured')
+      ->assertSee('Bio Maca')
+      ->assertDontSee('pas encore choisi de produits à comparer');
+  }
+
+  /**
    * Vérifie qu'un slide vidéo d'animation est rendu sur l'accueil.
    *
    * @return void

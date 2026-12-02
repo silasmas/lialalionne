@@ -22,9 +22,18 @@
       <div class="container">
 
         @if ($compareProducts->isEmpty())
-          <div class="text-center py-5">
-            <p class="text-muted mb-4">Aucun produit à comparer pour le moment.</p>
-            <a href="{{ route('shop.catalog') }}" class="btn btn-fill-out rounded-0">Parcourir la boutique</a>
+          <div class="lia-compare-empty text-center py-5">
+            <h2 class="h4 mb-3">Vous n'avez pas encore choisi de produits à comparer</h2>
+            <p class="text-muted mb-4">
+              Sur la boutique, touchez l'icône <i class="ti-control-shuffle" aria-hidden="true"></i> « Comparer » d'un produit pour l'ajouter ici.
+              Vous pouvez en comparer jusqu'à quatre : prix, description et disponibilité côte à côte.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+              <a href="{{ route('shop.catalog') }}" class="btn btn-fill-out rounded-0">Choisir dans la boutique</a>
+              <x-lw-action action="compareFeatured" class="btn btn-fill-line rounded-0" loading-label="...">
+                Comparer nos produits vedettes
+              </x-lw-action>
+            </div>
           </div>
         @else
           <div class="d-flex justify-content-end mb-3">
