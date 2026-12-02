@@ -1,19 +1,19 @@
 @php
   $megaMenuBanners = [
     [
-      'image' => $sw('images/menu_banner1.jpg'),
+      'image' => $sw('images/menu_banner1.jpg').'?v=2',
       'discount' => '10% de rabais',
       'title' => 'Nouveautés',
       'url' => route('shop.catalog', ['tri' => 'newest']),
     ],
     [
-      'image' => $sw('images/menu_banner2.jpg'),
+      'image' => $sw('images/menu_banner2.jpg').'?v=2',
       'discount' => '15% de rabais',
       'title' => 'Soins visage',
       'url' => route('shop.catalog'),
     ],
     [
-      'image' => $sw('images/menu_banner3.jpg'),
+      'image' => $sw('images/menu_banner3.jpg').'?v=2',
       'discount' => '23% de rabais',
       'title' => 'Soins corps',
       'url' => route('shop.catalog'),
