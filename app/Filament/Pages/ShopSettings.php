@@ -74,6 +74,16 @@ class ShopSettings extends Page
   public function form(Schema $schema): Schema
   {
     return $schema->components([
+      Section::make('Page d\'accueil')
+        ->description('Le modèle « Cinéma » reprend les bannières de Bannières du site, sans rien y changer. On revient au modèle classique à tout moment.')
+        ->schema([
+          Select::make('home_slider_template')
+            ->label('Modèle de bannière')
+            ->options(SiteSettingsService::HOME_SLIDER_TEMPLATES)
+            ->default('classic')
+            ->selectablePlaceholder(false)
+            ->required(),
+        ]),
       Section::make('Authentification client')
         ->description('Mode de connexion et d\'inscription sur la boutique.')
         ->schema([

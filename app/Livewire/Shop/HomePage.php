@@ -97,6 +97,21 @@ class HomePage extends Component
   }
 
   /**
+   * Modèle de bannière choisi dans l'admin (classic si le réglage est illisible).
+   *
+   * @param SiteSettingsService $settings Service paramètres
+   * @return string classic ou cinema
+   */
+  private function sliderTemplate(SiteSettingsService $settings): string
+  {
+    try {
+      return $settings->homeSliderTemplate();
+    } catch (\Throwable) {
+      return 'classic';
+    }
+  }
+
+  /**
    * Rendu de la page d'accueil avec les produits mis en avant.
    *
    * @param FavoriteService $favoriteService Service favoris
@@ -147,6 +162,7 @@ class HomePage extends Component
 
     return view('livewire.shop.home-page', [
       'homeSlides' => $homeSlides,
+      'homeSliderTemplate' => $this->sliderTemplate($settings),
       'featuredProducts' => $featuredProducts,
       'newArrivalProducts' => $newArrivalProducts,
       'bestSellerProducts' => $bestSellerProducts,

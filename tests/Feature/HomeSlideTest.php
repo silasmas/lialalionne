@@ -28,6 +28,32 @@ class HomeSlideTest extends TestCase
   }
 
   /**
+   * Vérifie que le modèle « Cinéma » ne s'affiche que s'il est choisi dans l'admin, avec les mêmes bannières.
+   *
+   * @return void
+   */
+  public function testCinemaSliderTemplateReplacesTheClassicOneOnlyWhenChosen(): void
+  {
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertSee('shop_banner_slider', false)
+      ->assertDontSee('data-lia-cine', false);
+
+    app(\App\Services\SiteSettingsService::class)->setMany(['home_slider_template' => 'cinema']);
+
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertSee('data-lia-cine', false)
+      ->assertSee('La Purge Fessier')
+      ->assertSee('Sublimez vos formes')
+      ->assertDontSee('shop_banner_slider', false);
+
+    app(\App\Services\SiteSettingsService::class)->setMany(['home_slider_template' => 'inconnu']);
+
+    $this->get(route('home'))->assertOk()->assertSee('shop_banner_slider', false);
+  }
+
+  /**
    * Vérifie qu'un slide vidéo d'animation est rendu sur l'accueil.
    *
    * @return void

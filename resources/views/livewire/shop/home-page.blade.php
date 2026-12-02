@@ -30,7 +30,9 @@
 @endphp
 
 <div>
-  @if ($homeSlides->isNotEmpty())
+  @if ($homeSlides->isNotEmpty() && ($homeSliderTemplate ?? 'classic') === 'cinema')
+    @include('livewire.shop.partials.home-slider-cinema', ['homeSlides' => $homeSlides])
+  @elseif ($homeSlides->isNotEmpty())
   <div class="banner_section slide_medium shop_banner_slider staggered-animation-wrap">
     <div id="carouselExampleControls" class="carousel slide carousel-fade light_arrow" data-bs-ride="carousel">
       <div class="carousel-inner">

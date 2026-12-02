@@ -42,8 +42,19 @@ class SiteSettingsService
     'coming_soon_message' => 'Notre boutique en ligne de soins corporels premium ouvre très prochainement. La puissance d\'une lionne, la peau d\'une reine.',
     'coming_soon_launch_at' => null,
     'coming_soon_bypass_secret' => null,
+    'home_slider_template' => 'classic',
     'anthropic_api_key' => null,
     'bot_ai_model' => null,
+  ];
+
+  /**
+   * Modèles de bannière de la page d'accueil proposés dans l'admin.
+   *
+   * @var array<string, string>
+   */
+  public const HOME_SLIDER_TEMPLATES = [
+    'classic' => 'Classique (fondu entre les bannières)',
+    'cinema' => 'Cinéma (les bannières se poussent en continu, pleine largeur)',
   ];
 
   /**
@@ -422,6 +433,18 @@ class SiteSettingsService
     $secret = $this->get('coming_soon_bypass_secret');
 
     return $secret ? (string) $secret : null;
+  }
+
+  /**
+   * Modèle de bannière de la page d'accueil : classic (par défaut) ou cinema.
+   *
+   * @return string Clé du modèle
+   */
+  public function homeSliderTemplate(): string
+  {
+    $template = (string) $this->get('home_slider_template', 'classic');
+
+    return array_key_exists($template, self::HOME_SLIDER_TEMPLATES) ? $template : 'classic';
   }
 
   /**
