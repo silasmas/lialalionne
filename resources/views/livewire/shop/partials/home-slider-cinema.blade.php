@@ -95,8 +95,8 @@
   .lia-cine__title { margin: 0; max-width: 9em; font-family: 'Anton', 'Oswald', 'Impact', sans-serif; font-weight: 400; font-size: clamp(44px, 8.2vw, 128px);
     line-height: .98; letter-spacing: .01em; text-transform: uppercase; color: #f7f0e4; }
   .lia-cine__button { display: inline-flex; align-items: center; margin-top: 10px; padding: 16px 34px; border-radius: 999px; background: #d4a853; color: #0d0b09;
-    font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: background .2s ease, transform .2s ease; }
-  .lia-cine__button:hover, .lia-cine__button:focus-visible { background: #f7f0e4; color: #0d0b09; transform: translateY(-2px); }
+    font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: background .2s ease; }
+  .lia-cine__button:hover, .lia-cine__button:focus-visible { background: #f7f0e4; color: #0d0b09; }
   .lia-cine__sparkles { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
   .lia-cine__sparkles span { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%;
     background: radial-gradient(circle, rgba(236, 200, 120, .9) 0%, rgba(236, 200, 120, 0) 70%); animation: lia-cine-float var(--d) ease-in-out infinite alternate; }
