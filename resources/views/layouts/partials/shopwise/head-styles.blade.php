@@ -562,6 +562,26 @@
       background-color: #000000 !important;
     }
 
+    /* Barre du haut : fond noir, donc texte clair (sinon l'adresse, « Comparer » et « Mon compte » sont invisibles). */
+    .top-header .contact_detail li,
+    .top-header .contact_detail li span,
+    .top-header .contact_detail li i,
+    .top-header .header_list li a,
+    .top-header .header_list li a span,
+    .top-header .header_list li a i {
+      color: #f7f0e4 !important;
+    }
+
+    .top-header .header_list li a:hover,
+    .top-header .header_list li a:hover span,
+    .top-header .header_list li a:hover i {
+      color: #C5A059 !important;
+    }
+
+    .top-header .header_list > li::before {
+      background-color: rgba(247, 240, 228, .35);
+    }
+
     a:hover,
     .text_default,
     .product_title a:hover,
