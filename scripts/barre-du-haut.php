@@ -86,6 +86,16 @@ CSS,
     }
 
 CSS,
+  'Menu Produits : un nom de produit long' => <<<'CSS'
+
+    /* Menu Produits : un nom de produit long passe à la ligne au lieu de déborder sur la colonne voisine. */
+    .mega-menu .mega-menu-col .dropdown-item {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
+CSS,
 ];
 
 $missing = array_filter($blocks, fn (string $marker): bool => !str_contains($source, $marker), ARRAY_FILTER_USE_KEY);

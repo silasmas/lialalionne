@@ -625,6 +625,13 @@
       z-index: 0 !important;
     }
 
+    /* Menu Produits : un nom de produit long passe à la ligne au lieu de déborder sur la colonne voisine. */
+    .mega-menu .mega-menu-col .dropdown-item {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
     a:hover,
     .text_default,
     .product_title a:hover,

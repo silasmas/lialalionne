@@ -1,32 +1,6 @@
 @php
   $sw = fn (string $path): string => asset('shopwise/assets/' . ltrim($path, '/'));
 
-  $testimonials = [
-    [
-      'quote' => 'Les produits Lialalionne ont transformé ma routine de soins. Ma peau est plus douce et éclatante depuis que j\'utilise leur gamme.',
-      'name' => 'Marie Kabila',
-      'role' => 'Cliente fidèle',
-      'image' => $sw('images/user_img1.jpg'),
-    ],
-    [
-      'quote' => 'Livraison rapide à Kinshasa et paiement Mobile Money très pratique. Je recommande vivement cette boutique.',
-      'name' => 'Grace Mbuyi',
-      'role' => 'Kinshasa',
-      'image' => $sw('images/user_img2.jpg'),
-    ],
-    [
-      'quote' => 'Qualité premium à prix accessibles. Le gel nettoyant est devenu mon indispensable quotidien.',
-      'name' => 'Amina N\'senga',
-      'role' => 'Esthéticienne',
-      'image' => $sw('images/user_img3.jpg'),
-    ],
-    [
-      'quote' => 'Service client réactif et produits naturels authentiques. Lialalionne est ma référence pour les soins corporels.',
-      'name' => 'Jean-Paul M.',
-      'role' => 'Client régulier',
-      'image' => $sw('images/user_img4.jpg'),
-    ],
-  ];
 @endphp
 
 <div>
@@ -95,44 +69,7 @@
   @endif
 
   <div class="main_content">
-    <div class="section pb_20">
-      <div class="container">
-        <div class="row">
-          <div class="col-md-6">
-            <div class="single_banner">
-              <img
-                src="{{ $newArrivalBanner?->primaryImageUrl() ?? $sw('images/shop_banner_img1.jpg') }}"
-                alt="{{ $newArrivalBanner?->name ?? 'Nouveautés Lialalionne' }}"
-              >
-              <div class="single_banner_info">
-                <h5 class="single_bn_title1">Nouveautés</h5>
-                <h3 class="single_bn_title">{{ $newArrivalBanner?->name ?? 'Nouvelle collection' }}</h3>
-                <a href="{{ route('shop.catalog', ['selection' => 'nouveautes']) }}" class="single_bn_link">Voir</a>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="single_banner">
-              <img
-                src="{{ $specialOfferBanner?->primaryImageUrl() ?? $sw('images/shop_banner_img2.jpg') }}"
-                alt="{{ $specialOfferBanner?->name ?? 'Offres spéciales Lialalionne' }}"
-              >
-              <div class="single_banner_info">
-                <h3 class="single_bn_title">Offres spéciales</h3>
-                <h4 class="single_bn_title1">
-                  @if ($specialOfferDiscountPercent > 0)
-                    Jusqu'à {{ $specialOfferDiscountPercent }}% de rabais
-                  @else
-                    {{ $specialOfferBanner?->name ?? 'Soins visage & corps' }}
-                  @endif
-                </h4>
-                <a href="{{ route('shop.catalog', ['selection' => 'offres']) }}" class="single_bn_link">Acheter</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    @include('livewire.shop.partials.home-duo')
 
     <div class="section small_pt pb_70">
       <div class="container">
@@ -278,48 +215,7 @@
       </div>
     </div>
 
-    <div class="section bg_redon">
-      <div class="container">
-        <div class="row justify-content-center">
-          <div class="col-md-6">
-            <div class="heading_s1 text-center">
-              <h2>Nos clients témoignent</h2>
-            </div>
-          </div>
-        </div>
-        <div class="row justify-content-center">
-          <div class="col-lg-9">
-            <div
-              wire:ignore
-              class="testimonial_wrap testimonial_style1 carousel_slider owl-carousel owl-theme nav_style2"
-              data-nav="true"
-              data-dots="false"
-              data-center="true"
-              data-loop="true"
-              data-autoplay="true"
-              data-items="1"
-            >
-              @foreach ($testimonials as $testimonial)
-                <div class="testimonial_box">
-                  <div class="testimonial_desc">
-                    <p>{{ $testimonial['quote'] }}</p>
-                  </div>
-                  <div class="author_wrap">
-                    <div class="author_img">
-                      <img src="{{ $testimonial['image'] }}" alt="{{ $testimonial['name'] }}">
-                    </div>
-                    <div class="author_name">
-                      <h6>{{ $testimonial['name'] }}</h6>
-                      <span>{{ $testimonial['role'] }}</span>
-                    </div>
-                  </div>
-                </div>
-              @endforeach
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    @include('livewire.shop.partials.home-testimonials', ['testimonials' => $testimonials ?? collect()])
 
     <div class="section pb_70">
       <div class="container">

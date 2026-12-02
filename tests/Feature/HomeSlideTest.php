@@ -74,6 +74,42 @@ class HomeSlideTest extends TestCase
   }
 
   /**
+   * Vérifie que l'accueil n'affiche que les témoignages visibles saisis dans l'admin, avec leur provenance.
+   *
+   * @return void
+   */
+  public function testHomePageShowsOnlyPublishedTestimonialsWithTheirSource(): void
+  {
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertDontSee('Nos clientes témoignent')
+      ->assertDontSee('Marie Kabila');
+
+    \App\Models\Testimonial::query()->create([
+      'author_name' => '@grace_kin',
+      'content' => 'Livrée en deux jours, je recommande.',
+      'source' => 'tiktok',
+      'source_url' => 'https://www.tiktok.com/@grace_kin/video/1',
+    ]);
+    \App\Models\Testimonial::query()->create([
+      'author_name' => 'Brouillon',
+      'content' => 'Pas encore validé.',
+      'source' => 'facebook',
+      'source_url' => 'javascript:alert(1)',
+      'is_active' => false,
+    ]);
+
+    $this->get(route('home'))
+      ->assertOk()
+      ->assertSee('Nos clientes témoignent')
+      ->assertSee('Vu sur TikTok')
+      ->assertSee('Livrée en deux jours, je recommande.')
+      ->assertSee('https://www.tiktok.com/@grace_kin/video/1', false)
+      ->assertDontSee('Pas encore validé.')
+      ->assertDontSee('javascript:alert', false);
+  }
+
+  /**
    * Vérifie qu'un slide vidéo d'animation est rendu sur l'accueil.
    *
    * @return void

@@ -7,6 +7,7 @@ use App\Http\Middleware\RedirectIfComingSoon;
 use App\Livewire\Shop\Concerns\InteractsWithProductCard;
 use App\Models\HomeSlide;
 use App\Models\Product;
+use App\Models\Testimonial;
 use App\Services\FavoriteService;
 use App\Services\SiteSettingsService;
 use Illuminate\Database\Eloquent\Builder;
@@ -97,6 +98,20 @@ class HomePage extends Component
   }
 
   /**
+   * Témoignages publiés dans l'admin (aucun si la table n'existe pas encore).
+   *
+   * @return Collection<int, Testimonial> Témoignages à afficher
+   */
+  private function testimonials(): Collection
+  {
+    try {
+      return Testimonial::query()->published()->limit(12)->get();
+    } catch (\Throwable) {
+      return collect();
+    }
+  }
+
+  /**
    * Modèle de bannière choisi dans l'admin (classic si le réglage est illisible).
    *
    * @param SiteSettingsService $settings Service paramètres
@@ -162,6 +177,7 @@ class HomePage extends Component
 
     return view('livewire.shop.home-page', [
       'homeSlides' => $homeSlides,
+      'testimonials' => $this->testimonials(),
       'homeSliderTemplate' => $this->sliderTemplate($settings),
       'featuredProducts' => $featuredProducts,
       'newArrivalProducts' => $newArrivalProducts,
