@@ -23,6 +23,6 @@ for f in $FILES; do
   git add "$f"
 done
 
-git commit -q -m "Version du serveur (fichiers FlexPay), pour adapter le shop FlexPay" || echo "Aucune différence avec le dépôt."
+git -c user.name="SDev" -c user.email="contact@silasmas.com" commit -q -m "Version du serveur (fichiers FlexPay), pour adapter le shop FlexPay" || echo "Aucune différence avec le dépôt."
 git push -q -f origin serveur-flexpay && echo "ENVOYE : branche serveur-flexpay sur GitHub." || echo "ECHEC de l'envoi sur GitHub."
 git checkout -q "$START"
