@@ -506,15 +506,29 @@ class SiteSettingsService
 
     if (is_string($stored) && trim($stored) !== '') {
       try {
-        return Crypt::decryptString($stored);
+        return self::cleanToken(Crypt::decryptString($stored));
       } catch (\Throwable) {
-        return trim($stored);
+        return self::cleanToken($stored);
       }
     }
 
-    $env = config('services.flexpay.token');
+    return self::cleanToken(config('services.flexpay.token'));
+  }
 
-    return filled($env) ? (string) $env : null;
+  /**
+   * Jeton tel que FlexPay le donne, souvent copié avec « Bearer », des guillemets ou un retour
+   * à la ligne : on garde seulement le jeton (sinon « The Token's Signature resulted invalid »).
+   *
+   * @param mixed $token Jeton saisi
+   * @return string|null Jeton nettoyé
+   */
+  public static function cleanToken(mixed $token): ?string
+  {
+    $token = trim((string) $token, " \t\n\r\0\x0B\"'");
+    $token = (string) preg_replace('/^bearer\s+/i', '', $token);
+    $token = (string) preg_replace('/\s+/', '', $token);
+
+    return $token === '' ? null : $token;
   }
 
   /**

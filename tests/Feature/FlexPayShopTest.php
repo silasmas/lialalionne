@@ -41,7 +41,7 @@ class FlexPayShopTest extends TestCase
       'flexpay_shop_code' => 'shop-lia',
       'flexpay_gateway_mobile' => 'https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService',
       'flexpay_gateway_card' => 'https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService',
-      'flexpay_api_token' => 'jeton-beta',
+      'flexpay_api_token' => "Bearer\n jeton-beta ",
     ]);
 
     Http::fake(['*' => Http::response(['code' => '0', 'orderNumber' => 'FP-1', 'url' => 'https://pay.test/x'])]);

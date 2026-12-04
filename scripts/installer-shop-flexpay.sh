@@ -14,7 +14,8 @@ git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q origin serveur-flex
 FILES="app/Services/FlexPayService.php app/Services/SiteSettingsService.php app/Services/EnvironmentFileService.php app/Filament/Pages/SystemSetup.php config/services.php"
 skipped=""
 for f in $FILES; do
-  git show "$BASE:$f" | cmp -s - "$P/$f" || cmp -s "$f" "$P/$f" || skipped="$skipped $f"
+  # Accepté : version envoyée du serveur, première installation du shop (09d1786), ou déjà à jour.
+  git show "$BASE:$f" | cmp -s - "$P/$f" || git show "09d1786:$f" | cmp -s - "$P/$f" || cmp -s "$f" "$P/$f" || skipped="$skipped $f"
 done
 
 if [ -n "$skipped" ]; then
