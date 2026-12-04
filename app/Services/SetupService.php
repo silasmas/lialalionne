@@ -38,7 +38,7 @@ class SetupService
   public function saveEnvironment(array $values): array
   {
     try {
-      foreach (['DB_PASSWORD', 'MAIL_PASSWORD'] as $passwordKey) {
+      foreach (['DB_PASSWORD', 'MAIL_PASSWORD', 'FLEXPAY_API_TOKEN'] as $passwordKey) {
         if (array_key_exists($passwordKey, $values) && ($values[$passwordKey] === null || $values[$passwordKey] === '')) {
           unset($values[$passwordKey]);
         }
@@ -396,5 +396,48 @@ class SetupService
     if (array_key_exists('APP_DEBUG', $values) && $values['APP_DEBUG'] !== null) {
       Config::set('app.debug', filter_var($values['APP_DEBUG'], FILTER_VALIDATE_BOOLEAN));
     }
+
+    // Relit le .env disque (source de vérité) plutôt que le payload partiel.
+    $fresh = $this->environment->readEditableValues();
+
+    if (array_key_exists('FLEXPAY_MARCHAND', $fresh)) {
+      $merchant = $fresh['FLEXPAY_MARCHAND'] ?: null;
+      Config::set('services.flexpay.merchant', $merchant);
+      $this->putEnvRuntime('FLEXPAY_MARCHAND', (string) ($merchant ?? ''));
+    }
+
+    if (!empty($fresh['FLEXPAY_API_TOKEN'])) {
+      Config::set('services.flexpay.token', $fresh['FLEXPAY_API_TOKEN']);
+      $this->putEnvRuntime('FLEXPAY_API_TOKEN', (string) $fresh['FLEXPAY_API_TOKEN']);
+    }
+
+    if (!empty($fresh['FLEXPAY_GATEWAY_MOBILE'])) {
+      Config::set('services.flexpay.gateway_mobile', $fresh['FLEXPAY_GATEWAY_MOBILE']);
+      $this->putEnvRuntime('FLEXPAY_GATEWAY_MOBILE', (string) $fresh['FLEXPAY_GATEWAY_MOBILE']);
+    }
+
+    if (!empty($fresh['FLEXPAY_GATEWAY_CARD'])) {
+      Config::set('services.flexpay.gateway_card', $fresh['FLEXPAY_GATEWAY_CARD']);
+      $this->putEnvRuntime('FLEXPAY_GATEWAY_CARD', (string) $fresh['FLEXPAY_GATEWAY_CARD']);
+    }
+
+    if (!empty($fresh['FLEXPAY_GATEWAY_CHECK'])) {
+      Config::set('services.flexpay.gateway_check', $fresh['FLEXPAY_GATEWAY_CHECK']);
+      $this->putEnvRuntime('FLEXPAY_GATEWAY_CHECK', (string) $fresh['FLEXPAY_GATEWAY_CHECK']);
+    }
+  }
+
+  /**
+   * Met à jour putenv / $_ENV / $_SERVER pour la requête courante.
+   *
+   * @param string $key Clé
+   * @param string $value Valeur
+   * @return void
+   */
+  private function putEnvRuntime(string $key, string $value): void
+  {
+    putenv($key . '=' . $value);
+    $_ENV[$key] = $value;
+    $_SERVER[$key] = $value;
   }
 }

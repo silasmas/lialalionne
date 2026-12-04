@@ -139,10 +139,26 @@ class CheckoutPage extends Component
     CurrencyService $currencyService
   ): void {
     $cart = $cartService->getCartWithItems();
+
+    // ?fresh=1 force un nouveau formulaire (quitte un paiement MM en attente).
+    if (request()->boolean('fresh')) {
+      $this->resetMobileMoneyCheckoutState();
+    }
+
     $resumeOrder = request()->query('order') ?? session('checkout_pending_order');
 
-    if ($resumeOrder && $this->tryResumeMobileMoneyCheckout((string) $resumeOrder)) {
-      return;
+    if ($resumeOrder && !request()->boolean('fresh')) {
+      $resumeResult = $this->tryResumeMobileMoneyCheckout((string) $resumeOrder);
+
+      if ($resumeResult === true) {
+        return;
+      }
+
+      if (is_string($resumeResult)) {
+        $this->redirect($resumeResult, navigate: true);
+
+        return;
+      }
     }
 
     if ($cart->items->isEmpty()) {
@@ -192,26 +208,37 @@ class CheckoutPage extends Component
    * Reprend un paiement Mobile Money en attente sur le checkout.
    *
    * @param string $orderNumber Numéro de commande
-   * @return bool True si la reprise a réussi
+   * @return bool|string True si reprise OK, URL de redirection si déjà payée, false sinon
    */
-  private function tryResumeMobileMoneyCheckout(string $orderNumber): bool
+  private function tryResumeMobileMoneyCheckout(string $orderNumber): bool|string
   {
     $order = Order::query()
       ->where('order_number', $orderNumber)
       ->with('payment')
       ->first();
 
-    if (
-      !$order
-      || $order->status !== OrderStatus::Pending
-      || $order->payment_method !== PaymentMethod::MobileMoney
-    ) {
+    if (!$order || $order->payment_method !== PaymentMethod::MobileMoney) {
       session()->forget('checkout_pending_order');
 
       return false;
     }
 
     if ($order->user_id && Auth::id() !== $order->user_id) {
+      return false;
+    }
+
+    // Paiement déjà terminé : quitter l'écran d'attente et aller au succès.
+    if ($order->status === OrderStatus::Paid) {
+      session()->forget('checkout_pending_order');
+
+      return route('checkout.success', [
+        'session_id' => $order->payment?->transaction_id,
+      ]);
+    }
+
+    if ($order->status !== OrderStatus::Pending) {
+      session()->forget('checkout_pending_order');
+
       return false;
     }
 
@@ -224,12 +251,41 @@ class CheckoutPage extends Component
     $this->total = (float) $order->total;
     $this->mobileMoneyAutoPollCount = 0;
     $this->showMobileMoneyVerifyButton = false;
+    $this->isCheckingMobileMoneyPayment = false;
     $this->mobileMoneyLiveStatus = $this->mobileMoneyPushSent
       ? 'Confirmez le paiement sur votre téléphone. Vérification automatique en cours…'
       : null;
     session(['checkout_pending_order' => $order->order_number]);
 
     return true;
+  }
+
+  /**
+   * Quitte l'écran Mobile Money pour revenir au formulaire (nouvelle tentative).
+   *
+   * @return void
+   */
+  public function abandonPendingPayment(): void
+  {
+    $this->resetMobileMoneyCheckoutState();
+    $this->dispatchShopToast('Paiement en attente annulé. Vous pouvez recommencer.', 'info');
+  }
+
+  /**
+   * Remet à zéro l'état UI / session du paiement Mobile Money.
+   *
+   * @return void
+   */
+  private function resetMobileMoneyCheckoutState(): void
+  {
+    session()->forget('checkout_pending_order');
+    $this->checkoutPhase = 'form';
+    $this->pendingOrderNumber = null;
+    $this->mobileMoneyPushSent = false;
+    $this->mobileMoneyLiveStatus = null;
+    $this->isCheckingMobileMoneyPayment = false;
+    $this->mobileMoneyAutoPollCount = 0;
+    $this->showMobileMoneyVerifyButton = false;
   }
 
   /**

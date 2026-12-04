@@ -11,44 +11,78 @@ use RuntimeException;
 class EnvironmentFileService
 {
   /**
-   * Clés .env modifiables depuis l'assistant d'installation.
+   * Clés .env modifiables depuis l'assistant d'installation et l'admin.
    *
-   * @return array<string, array{label: string, type: string, placeholder?: string}>
+   * @return array<string, array{label: string, type: string, group?: string, placeholder?: string, helper?: string}>
    */
   public function editableKeys(): array
   {
     return [
-      'APP_NAME' => ['label' => 'Nom du site', 'type' => 'text', 'placeholder' => 'Lialalionne'],
-      'APP_URL' => ['label' => 'URL du site', 'type' => 'url', 'placeholder' => 'http://127.0.0.1:4000'],
+      'APP_NAME' => ['label' => 'Nom du site', 'type' => 'text', 'group' => 'base', 'placeholder' => 'Lialalionne'],
+      'APP_URL' => ['label' => 'URL du site', 'type' => 'url', 'group' => 'base', 'placeholder' => 'http://127.0.0.1:4000'],
       'APP_ENV' => [
         'label' => 'Environnement',
         'type' => 'text',
+        'group' => 'base',
         'placeholder' => 'production',
         'helper' => 'En production : production (pas local).',
       ],
       'APP_DEBUG' => [
         'label' => 'Mode debug',
         'type' => 'boolean',
+        'group' => 'base',
         'helper' => 'En production : false.',
       ],
-      'DB_CONNECTION' => ['label' => 'Driver BDD', 'type' => 'text', 'placeholder' => 'mysql'],
+      'DB_CONNECTION' => ['label' => 'Driver BDD', 'type' => 'text', 'group' => 'database', 'placeholder' => 'mysql'],
       'DB_HOST' => [
         'label' => 'Hôte BDD',
         'type' => 'text',
+        'group' => 'database',
         'placeholder' => '127.0.0.1',
         'helper' => 'Utilisez 127.0.0.1 (pas localhost) sur Hostinger / mutualisé.',
       ],
-      'DB_PORT' => ['label' => 'Port BDD', 'type' => 'text', 'placeholder' => '3306'],
-      'DB_DATABASE' => ['label' => 'Base de données', 'type' => 'text'],
-      'DB_USERNAME' => ['label' => 'Utilisateur BDD', 'type' => 'text'],
-      'DB_PASSWORD' => ['label' => 'Mot de passe BDD', 'type' => 'password'],
-      'MAIL_MAILER' => ['label' => 'Mailer', 'type' => 'text', 'placeholder' => 'smtp'],
-      'MAIL_HOST' => ['label' => 'Hôte SMTP', 'type' => 'text'],
-      'MAIL_PORT' => ['label' => 'Port SMTP', 'type' => 'text'],
-      'MAIL_USERNAME' => ['label' => 'Utilisateur SMTP', 'type' => 'text'],
-      'MAIL_PASSWORD' => ['label' => 'Mot de passe SMTP', 'type' => 'password'],
-      'MAIL_FROM_ADDRESS' => ['label' => 'E-mail expéditeur', 'type' => 'email'],
-      'MAIL_FROM_NAME' => ['label' => 'Nom expéditeur', 'type' => 'text'],
+      'DB_PORT' => ['label' => 'Port BDD', 'type' => 'text', 'group' => 'database', 'placeholder' => '3306'],
+      'DB_DATABASE' => ['label' => 'Base de données', 'type' => 'text', 'group' => 'database'],
+      'DB_USERNAME' => ['label' => 'Utilisateur BDD', 'type' => 'text', 'group' => 'database'],
+      'DB_PASSWORD' => ['label' => 'Mot de passe BDD', 'type' => 'password', 'group' => 'database'],
+      'MAIL_MAILER' => ['label' => 'Mailer', 'type' => 'text', 'group' => 'mail', 'placeholder' => 'smtp'],
+      'MAIL_HOST' => ['label' => 'Hôte SMTP', 'type' => 'text', 'group' => 'mail'],
+      'MAIL_PORT' => ['label' => 'Port SMTP', 'type' => 'text', 'group' => 'mail'],
+      'MAIL_USERNAME' => ['label' => 'Utilisateur SMTP', 'type' => 'text', 'group' => 'mail'],
+      'MAIL_PASSWORD' => ['label' => 'Mot de passe SMTP', 'type' => 'password', 'group' => 'mail'],
+      'MAIL_FROM_ADDRESS' => ['label' => 'E-mail expéditeur', 'type' => 'email', 'group' => 'mail'],
+      'MAIL_FROM_NAME' => ['label' => 'Nom expéditeur', 'type' => 'text', 'group' => 'mail'],
+      'FLEXPAY_MARCHAND' => [
+        'label' => 'FlexPay — Code marchand',
+        'type' => 'text',
+        'group' => 'flexpay',
+        'placeholder' => 'VOTRE_CODE_MARCHAND',
+        'helper' => 'Identifiant marchand fourni par FlexPay (Mobile Money + carte).',
+      ],
+      'FLEXPAY_API_TOKEN' => [
+        'label' => 'FlexPay — Jeton API',
+        'type' => 'password',
+        'group' => 'flexpay',
+        'helper' => 'Laisser vide pour conserver le jeton actuel.',
+      ],
+      'FLEXPAY_GATEWAY_MOBILE' => [
+        'label' => 'FlexPay — URL Mobile Money',
+        'type' => 'url',
+        'group' => 'flexpay',
+        'placeholder' => 'https://backend.flexpay.cd/api/rest/v1/paymentService',
+      ],
+      'FLEXPAY_GATEWAY_CARD' => [
+        'label' => 'FlexPay — URL carte',
+        'type' => 'url',
+        'group' => 'flexpay',
+        'placeholder' => 'https://cardpayment.flexpay.cd/v1.1/pay',
+      ],
+      'FLEXPAY_GATEWAY_CHECK' => [
+        'label' => 'FlexPay — URL vérification',
+        'type' => 'url',
+        'group' => 'flexpay',
+        'placeholder' => 'https://apicheck.flexpaie.com/api/rest/v1/check',
+      ],
     ];
   }
 
@@ -82,6 +116,9 @@ class EnvironmentFileService
   /**
    * Met à jour les clés fournies dans le .env.
    *
+   * Gère les espaces autour du « = », les doublons de clés, et vérifie
+   * que l'écriture a bien persisté (sinon exception).
+   *
    * @param array<string, string|null> $values Paires clé/valeur
    * @return void
    */
@@ -91,13 +128,15 @@ class EnvironmentFileService
       throw new RuntimeException('Le fichier .env est introuvable.');
     }
 
-    $lines = file($this->path(), FILE_IGNORE_NEW_LINES);
+    $path = $this->path();
+    $lines = file($path, FILE_IGNORE_NEW_LINES);
 
     if ($lines === false) {
       throw new RuntimeException('Impossible de lire le fichier .env.');
     }
 
     $allowedKeys = array_keys($this->editableKeys());
+    $normalized = [];
 
     foreach ($values as $key => $value) {
       if (!in_array($key, $allowedKeys, true)) {
@@ -108,25 +147,66 @@ class EnvironmentFileService
         $value = '127.0.0.1';
       }
 
-      $formatted = $this->formatValue((string) ($value ?? ''));
-      $pattern = '/^' . preg_quote($key, '/') . '=.*/';
-      $replacement = $key . '=' . $formatted;
-      $found = false;
+      $normalized[$key] = $this->formatValue((string) ($value ?? ''));
+    }
 
-      foreach ($lines as $index => $line) {
-        if (preg_match($pattern, $line) === 1) {
-          $lines[$index] = $replacement;
-          $found = true;
-          break;
-        }
+    if ($normalized === []) {
+      return;
+    }
+
+    $writtenKeys = [];
+    $output = [];
+
+    foreach ($lines as $line) {
+      $trimmed = trim($line);
+
+      if ($trimmed === '' || str_starts_with($trimmed, '#') || !str_contains($trimmed, '=')) {
+        $output[] = $line;
+        continue;
       }
 
-      if (!$found) {
-        $lines[] = $replacement;
+      [$rawKey] = explode('=', $trimmed, 2);
+      $key = trim($rawKey);
+
+      if (!array_key_exists($key, $normalized)) {
+        $output[] = $line;
+        continue;
+      }
+
+      // Première occurrence : on remplace. Les doublons suivants sont ignorés.
+      if (!isset($writtenKeys[$key])) {
+        $output[] = $key . '=' . $normalized[$key];
+        $writtenKeys[$key] = true;
       }
     }
 
-    file_put_contents($this->path(), implode(PHP_EOL, $lines) . PHP_EOL);
+    foreach ($normalized as $key => $formatted) {
+      if (!isset($writtenKeys[$key])) {
+        $output[] = $key . '=' . $formatted;
+      }
+    }
+
+    $content = implode(PHP_EOL, $output) . PHP_EOL;
+    $bytes = file_put_contents($path, $content, LOCK_EX);
+
+    if ($bytes === false) {
+      throw new RuntimeException('Impossible d\'écrire le fichier .env (droits insuffisants ?).');
+    }
+
+    clearstatcache(true, $path);
+
+    $verified = $this->parseFile();
+
+    foreach ($normalized as $key => $formatted) {
+      $expected = $this->unquote($formatted);
+      $actual = $verified[$key] ?? null;
+
+      if ((string) $actual !== (string) $expected) {
+        throw new RuntimeException(
+          "La clé {$key} n'a pas été enregistrée correctement dans le .env (lu : « {$actual} »)."
+        );
+      }
+    }
   }
 
   /**

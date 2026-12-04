@@ -14,11 +14,12 @@ use Illuminate\Validation\ValidationException;
 class FlexPayService
 {
   /**
-   * Shop FlexPay : sous-compte d'un marchand (par ex. SDEVELOPPE). Avec un code shop, le
-   * paiement part sur paymentService v2 avec « shop_code » ; le marchand, le jeton et les
-   * adresses viennent de l'admin (Paramètres boutique), sinon du .env.
+   * @param SiteSettingsService $settings Paramètres boutique (source prioritaire)
    */
-  public function __construct(private readonly SiteSettingsService $settings) {}
+  public function __construct(
+    private readonly SiteSettingsService $settings,
+  ) {
+  }
 
   /**
    * Indique si FlexPay est configuré (token + marchand).
@@ -46,7 +47,6 @@ class FlexPayService
       ->acceptJson()
       ->post($this->settings->flexPayGatewayMobile(), [
         'merchant' => $this->settings->flexPayMerchant(),
-        ...$this->shop(),
         'type' => '1',
         'phone' => $phone,
         'reference' => $reference,
@@ -82,28 +82,11 @@ class FlexPayService
     $reference = $this->buildReference($order);
     $cancelUrl = route('checkout.cancel', ['order' => $order->order_number]);
 
-    $gateway = $this->settings->flexPayGatewayCard();
-
-    // API corporate / shop (paymentService) : même service que le Mobile Money, type « 2 »,
-    // jeton dans l'en-tête. Sinon, passerelle carte v1.1 (jeton dans le corps), comme avant.
-    $response = str_contains(strtolower($gateway), 'paymentservice')
-      ? Http::timeout(30)->withToken((string) $this->settings->flexPayApiToken())->acceptJson()
-        ->post($gateway, array_filter([
-          'merchant' => $this->settings->flexPayMerchant(),
-          ...$this->shop(),
-          'type' => '2',
-          'reference' => $reference,
-          'amount' => $this->formatAmount($order->total),
-          'currency' => strtoupper($order->currency),
-          'description' => 'Commande ' . $order->order_number,
-          'callbackUrl' => route('payment.webhook.flexpay'),
-          'approve_url' => route('checkout.success') . '?session_id=' . $reference,
-          'cancel_url' => $cancelUrl,
-          'decline_url' => $cancelUrl,
-          'home_url' => route('home'),
-        ]))
-      : Http::timeout(30)
-      ->post($gateway, [
+    // Format de la passerelle carte FlexPay (v1.1) : champs en snake_case et
+    // jeton dans le corps (« authorization »), comme l'intégration Rachoux
+    // Traiteur qui fonctionne en production.
+    $response = Http::timeout(30)
+      ->post($this->settings->flexPayGatewayCard(), [
         'authorization' => 'Bearer ' . $this->settings->flexPayApiToken(),
         'merchant' => $this->settings->flexPayMerchant(),
         'reference' => $reference,
@@ -142,15 +125,24 @@ class FlexPayService
    */
   public function checkTransaction(string $orderNumber): array
   {
-    // Doc FlexPay v1.4 : GET /api/rest/v1/check/{orderNumber}.
+    // Doc FlexPay : GET https://apicheck.flexpaie.com/api/rest/v1/check/{orderNumber}.
+    $url = rtrim($this->settings->flexPayGatewayCheck(), '/') . '/' . rawurlencode($orderNumber);
+
     $response = Http::withToken((string) $this->settings->flexPayApiToken())
       ->acceptJson()
       ->timeout(20)
-      ->get(rtrim($this->settings->flexPayGatewayCheck(), '/') . '/' . rawurlencode($orderNumber));
+      ->get($url);
 
     $body = $response->json() ?? [];
 
-    if ((string) ($body['code'] ?? '1') !== '0') {
+    if (!$response->successful() || (string) ($body['code'] ?? '1') !== '0') {
+      Log::warning('FlexPay check failed', [
+        'order_number' => $orderNumber,
+        'url' => $url,
+        'http_status' => $response->status(),
+        'body' => $body,
+      ]);
+
       return ['success' => false, 'status' => null, 'reference' => null];
     }
 
@@ -195,18 +187,6 @@ class FlexPayService
   public function callbackOrderNumber(array $payload): ?string
   {
     return $payload['orderNumber'] ?? null;
-  }
-
-  /**
-   * Champ « shop_code » du corps, seulement quand un code shop est renseigné.
-   *
-   * @return array{shop_code?: string}
-   */
-  private function shop(): array
-  {
-    $code = $this->settings->flexPayShopCode();
-
-    return $code === null ? [] : ['shop_code' => $code];
   }
 
   /**
