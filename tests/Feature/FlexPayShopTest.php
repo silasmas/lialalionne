@@ -68,4 +68,28 @@ class FlexPayShopTest extends TestCase
     Http::assertSent(fn (Request $r) => $r->url() === 'https://backend.flexpay.cd/api/rest/v1/paymentService'
       && $r->hasHeader('Authorization', 'Bearer jeton-env') && $r['merchant'] === 'LIA' && ! isset($r['shop_code']));
   }
+  public function testVerificationFindsTheRightCheckAddressAndSpotsARefusal(): void
+  {
+    app(SiteSettingsService::class)->setMany([
+      'flexpay_merchant' => 'SDEVELOPPE', 'flexpay_api_token' => 'jeton-beta',
+      'flexpay_gateway_mobile' => 'https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService',
+      'flexpay_gateway_check' => 'https://mauvaise.adresse.test/check',
+    ]);
+
+    Http::fake([
+      'mauvaise.adresse.test/*' => Http::response('Not Found', 404),
+      'beta-corporateapi.flexpaie.com/api/rest/v1/check/FP-OK' => Http::response(['code' => '0', 'transaction' => ['status' => '0', 'reference' => 'X']]),
+      'beta-corporateapi.flexpaie.com/api/rest/v1/check/FP-KO' => Http::response(['code' => '0', 'transaction' => ['status' => '4', 'message' => 'Solde insuffisant']]),
+      '*' => Http::response(['code' => '1', 'message' => 'Aucune transaction'], 200),
+    ]);
+
+    $ok = app(FlexPayService::class)->checkTransaction('FP-OK', 'LL-1');
+    $this->assertTrue($ok['success']);
+
+    $ko = app(FlexPayService::class)->checkTransaction('FP-KO');
+    $this->assertFalse($ko['success']);
+    $this->assertTrue($ko['failed']);
+    $this->assertSame('Solde insuffisant', $ko['message']);
+  }
+
 }

@@ -204,7 +204,14 @@ class PaymentService
       ]);
     }
 
-    $check = $this->flexPayService->checkTransaction($flexOrderNumber);
+    $check = $this->flexPayService->checkTransaction($flexOrderNumber, $order->payment?->transaction_id);
+
+    if (($check['failed'] ?? false) === true) {
+      // Refus définitif (PIN refusé, solde insuffisant, délai dépassé…) : inutile d'attendre.
+      throw ValidationException::withMessages([
+        'payment_failed' => 'Paiement refusé par l\'opérateur' . (filled($check['message'] ?? null) ? ' (' . $check['message'] . ')' : '') . '. Aucun montant n\'a été prélevé : changez de numéro ou recommencez.',
+      ]);
+    }
 
     if (!$check['success']) {
       throw ValidationException::withMessages([
@@ -447,7 +454,7 @@ class PaymentService
     // Le corps du callback n'est jamais fiable à lui seul (aucune signature
     // FlexPay ne le protège) : on revérifie le statut réel de la transaction
     // directement auprès de l'API FlexPay avant de confirmer le paiement.
-    $verification = $this->flexPayService->checkTransaction($orderNumber ?? $reference);
+    $verification = $this->flexPayService->checkTransaction($orderNumber ?? $reference, $reference);
 
     if (!$verification['success']) {
       Log::warning('FlexPay callback reçu mais non confirmé par l\'API FlexPay (rejeté)', [

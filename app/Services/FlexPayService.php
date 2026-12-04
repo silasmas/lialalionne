@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -141,41 +142,101 @@ class FlexPayService
   /**
    * Vérifie le statut d'une transaction FlexPay.
    *
-   * @param string $orderNumber Référence FlexPay (orderNumber)
-   * @return array{success: bool, status: string|null, reference: string|null}
+   * Plusieurs adresses de vérification existent selon l'API du compte (standard, corporate,
+   * beta des shops) et FlexPay ne répond pas toujours au même numéro : on essaie l'adresse
+   * réglée puis celles qu'on peut en déduire, avec le numéro FlexPay puis notre référence.
+   * L'adresse qui a répondu est retenue un jour pour aller droit au but.
+   *
+   * Statuts FlexPay : 0 payé · 1 échoué · 4 refusé par l'opérateur · 2 (ou autre) en attente.
+   *
+   * @param string $orderNumber Numéro FlexPay (orderNumber)
+   * @param string|null $reference Notre référence (LL-…), essayée si le numéro ne donne rien
+   * @return array{success: bool, failed: bool, status: string|null, reference: string|null, message: string|null}
    */
-  public function checkTransaction(string $orderNumber): array
+  public function checkTransaction(string $orderNumber, ?string $reference = null): array
   {
-    // Doc FlexPay : GET https://apicheck.flexpaie.com/api/rest/v1/check/{orderNumber}.
-    $url = rtrim($this->settings->flexPayGatewayCheck(), '/') . '/' . rawurlencode($orderNumber);
+    $token = (string) $this->settings->flexPayApiToken();
+    $lookups = array_values(array_unique(array_filter([$orderNumber, $reference])));
+    $last = [];
+    $started = microtime(true);
 
-    $response = Http::withToken((string) $this->settings->flexPayApiToken())
-      ->acceptJson()
-      ->timeout(20)
-      ->get($url);
+    foreach ($this->checkUrls() as $base) {
+      foreach ($lookups as $lookup) {
+        // La page interroge toutes les quelques secondes : on ne la bloque jamais longtemps.
+        if (microtime(true) - $started > 12) {
+          break 2;
+        }
 
-    $body = $response->json() ?? [];
+        $url = rtrim($base, '/') . '/' . rawurlencode($lookup);
 
-    if (!$response->successful() || (string) ($body['code'] ?? '1') !== '0') {
-      Log::warning('FlexPay check failed', [
-        'order_number' => $orderNumber,
-        'url' => $url,
-        'http_status' => $response->status(),
-        'body' => $body,
-      ]);
+        try {
+          $response = Http::withToken($token)->acceptJson()->connectTimeout(4)->timeout(8)->get($url);
+        } catch (\Throwable $e) {
+          $last = ['url' => $url, 'error' => $e->getMessage()];
 
-      return ['success' => false, 'status' => null, 'reference' => null];
+          continue;
+        }
+
+        $body = $response->json() ?? [];
+
+        if (!$response->successful() || (string) ($body['code'] ?? '1') !== '0' || !isset($body['transaction']['status'])) {
+          $last = ['url' => $url, 'http_status' => $response->status(), 'body' => is_array($body) && $body !== [] ? $body : mb_substr((string) $response->body(), 0, 200)];
+
+          continue;
+        }
+
+        Cache::put($this->checkCacheKey(), $base, now()->addDay());
+        $transaction = (array) $body['transaction'];
+        $status = (string) $transaction['status'];
+
+        return [
+          'success' => $status === '0',
+          'failed' => in_array($status, ['1', '4'], true),
+          'status' => $status,
+          'reference' => $transaction['reference'] ?? null,
+          'message' => isset($transaction['message']) ? (string) $transaction['message'] : null,
+        ];
+      }
     }
 
-    $transaction = $body['transaction'] ?? [];
-    $success = (string) ($transaction['status'] ?? '1') === '0';
+    Log::warning('FlexPay check failed', ['order_number' => $orderNumber, 'reference' => $reference, 'last' => $last]);
 
-    return [
-      'success' => $success,
-      'status' => $transaction['status'] ?? null,
-      'reference' => $transaction['reference'] ?? null,
-    ];
+    return ['success' => false, 'failed' => false, 'status' => null, 'reference' => null, 'message' => null];
   }
+
+  /**
+   * Adresses de vérification à essayer : celle qui a marché récemment, celle réglée, puis
+   * celles déduites de l'adresse Mobile Money (même hôte, v1 et v2) et les adresses connues.
+   *
+   * @return list<string>
+   */
+  private function checkUrls(): array
+  {
+    $mobile = $this->settings->flexPayGatewayMobile();
+    $derived = [];
+
+    if (preg_match('#^(https?://[^/]+)/#i', $mobile, $m)) {
+      $derived[] = $m[1] . '/api/rest/v1/check';
+      $derived[] = $m[1] . '/api/rest/v2/check';
+    }
+
+    $known = str_contains($mobile, 'beta-corporateapi.flexpaie.com')
+      ? ['https://beta-corporateapi.flexpaie.com/api/rest/v1/check', 'https://beta-apicheck.flexpaie.com/api/rest/v1/check']
+      : ['https://apicheck.flexpaie.com/api/rest/v1/check', 'https://backend.flexpay.cd/api/rest/v1/check'];
+
+    return array_values(array_unique(array_filter([
+      Cache::get($this->checkCacheKey()),
+      $this->settings->flexPayGatewayCheck(),
+      ...$derived,
+      ...$known,
+    ])));
+  }
+
+  private function checkCacheKey(): string
+  {
+    return 'flexpay:check-url:' . sha1($this->settings->flexPayGatewayMobile() . '|' . $this->settings->flexPayGatewayCheck());
+  }
+
 
   /**
    * Traite le callback FlexPay (Mobile Money ou carte).

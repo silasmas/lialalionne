@@ -102,6 +102,13 @@ class CheckoutPage extends Component
   private const MOBILE_MONEY_MANUAL_VERIFY_AFTER = 5;
 
   /**
+   * Paiement refusé par l'opérateur : on arrête d'interroger FlexPay et on propose de recommencer.
+   *
+   * @var bool
+   */
+  public bool $mobileMoneyFailed = false;
+
+  /**
    * Retourne l'étape courante du suivi Mobile Money (1 à 4).
    *
    * @return int Numéro d'étape actif
@@ -282,6 +289,7 @@ class CheckoutPage extends Component
     $this->checkoutPhase = 'form';
     $this->pendingOrderNumber = null;
     $this->mobileMoneyPushSent = false;
+    $this->mobileMoneyFailed = false;
     $this->mobileMoneyLiveStatus = null;
     $this->isCheckingMobileMoneyPayment = false;
     $this->mobileMoneyAutoPollCount = 0;
@@ -325,6 +333,7 @@ class CheckoutPage extends Component
       $this->checkoutPhase = 'mobile_money';
       $this->pendingOrderNumber = $order->order_number;
       $this->mobileMoneyPushSent = true;
+      $this->mobileMoneyFailed = false;
       $this->mobileMoneyAutoPollCount = 0;
       $this->showMobileMoneyVerifyButton = false;
       $this->mobileMoneyLiveStatus = 'Confirmez le paiement sur votre téléphone. Vérification automatique en cours…';
@@ -402,6 +411,16 @@ class CheckoutPage extends Component
         navigate: true
       );
     } catch (ValidationException $exception) {
+      $failed = $exception->errors()['payment_failed'][0] ?? null;
+
+      if ($failed !== null) {
+        $this->mobileMoneyFailed = true;
+        $this->showMobileMoneyVerifyButton = false;
+        $this->mobileMoneyLiveStatus = $failed;
+
+        return null;
+      }
+
       if (!$manual) {
         $this->mobileMoneyAutoPollCount++;
 

@@ -8,9 +8,9 @@
     @if ($checkoutPhase === 'mobile_money' && $pendingOrder)
       <div
         class="section"
-        @if ($livePaymentEnabled && $mobileMoneyPushSent)
+        @if ($livePaymentEnabled && $mobileMoneyPushSent && !$mobileMoneyFailed)
           wire:init="pollMobileMoneyPayment"
-          wire:poll.3s="pollMobileMoneyPayment"
+          wire:poll.4s="pollMobileMoneyPayment"
         @endif
       >
         <div class="container">
