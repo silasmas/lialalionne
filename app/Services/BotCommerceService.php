@@ -692,20 +692,25 @@ class BotCommerceService
    */
   public function verifyPayment(Order $order): array
   {
+    $failed = null;
+
     if ($order->status === OrderStatus::Pending) {
       try {
         $order = $this->payments->verifyAndConfirmFlexPay($order->fresh(['payment']));
-      } catch (ValidationException) {
-        // Paiement pas encore validé : on renvoie simplement le statut.
+      } catch (ValidationException $exception) {
+        // Pas encore validé : on renvoie le statut. Refus de l'opérateur : on le dit.
+        $failed = $exception->errors()['payment_failed'][0] ?? null;
       }
     }
 
     $order = $order->fresh(['items', 'payment']);
 
-    return [
+    return array_filter([
       'paid' => !in_array($order->status, [OrderStatus::Pending, OrderStatus::Cancelled], true),
+      'failed' => $failed !== null ? true : null,
+      'message' => $failed,
       'order' => $this->orderPayload($order),
-    ];
+    ], fn ($value) => $value !== null);
   }
 
   /**

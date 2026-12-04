@@ -14,7 +14,7 @@ KNOWN="2469d21 ae18347 09d1786 1d519e3"
 cd "$SRC" || exit 1
 git fetch -q origin serveur-flexpay 2>/dev/null
 
-FILES="app/Services/FlexPayService.php app/Services/PaymentService.php app/Services/SiteSettingsService.php app/Services/EnvironmentFileService.php app/Filament/Pages/SystemSetup.php app/Livewire/Shop/CheckoutPage.php config/services.php"
+FILES="app/Services/FlexPayService.php app/Services/PaymentService.php app/Services/SiteSettingsService.php app/Services/EnvironmentFileService.php app/Filament/Pages/SystemSetup.php app/Livewire/Shop/CheckoutPage.php app/Services/BotCommerceService.php config/services.php"
 
 known_version() {
   cmp -s "$1" "$P/$1" && return 0
