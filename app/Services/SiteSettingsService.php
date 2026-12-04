@@ -548,6 +548,32 @@ class SiteSettingsService
   }
 
   /**
+   * Code du shop FlexPay (sous-compte du marchand) : celui saisi dans l'admin, sinon
+   * FLEXPAY_SHOP_CODE du .env. Vide : paiement sans shop, comme avant.
+   *
+   * @return string|null Code shop
+   */
+  public function flexPayShopCode(): ?string
+  {
+    return $this->flexPayValue('flexpay_shop_code', 'services.flexpay.shop_code');
+  }
+
+  /**
+   * Enregistre le jeton FlexPay, chiffré ; vide = on garde l'actuel.
+   *
+   * @param string|null $token Jeton saisi
+   * @return void
+   */
+  public function setFlexPayApiToken(?string $token): void
+  {
+    $token = trim((string) preg_replace('/^bearer\s+/i', '', trim((string) $token, " \t\n\r\0\x0B\"'")));
+
+    if ($token !== '') {
+      $this->setMany(['flexpay_api_token' => Crypt::encryptString($token)]);
+    }
+  }
+
+  /**
    * FlexPay est prêt quand le marchand et le jeton sont renseignés (base ou .env).
    *
    * @return bool Vrai si prêt

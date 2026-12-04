@@ -50,7 +50,8 @@ class ShopSettings extends Page
   public function mount(SiteSettingsService $settings): void
   {
     // La clé de l'IA n'est jamais renvoyée au navigateur : le champ reste vide.
-    $this->form->fill(array_replace($settings->all(), ['anthropic_api_key' => null]));
+    // Le jeton FlexPay non plus : on affiche seulement s'il est renseigné.
+    $this->form->fill(array_replace($settings->all(), ['anthropic_api_key' => null, 'flexpay_api_token' => null]));
   }
 
   /**
@@ -114,6 +115,42 @@ class ShopSettings extends Page
           Toggle::make('payment_mobile_money_enabled')
             ->label('Mobile Money')
             ->default(true),
+          TextInput::make('flexpay_merchant')
+            ->label('Code marchand FlexPay')
+            ->placeholder(fn () => (string) config('services.flexpay.merchant') ?: 'SDEVELOPPE')
+            ->helperText('Sensible à la casse. Vide : celui du serveur (.env).')
+            ->maxLength(120),
+          TextInput::make('flexpay_shop_code')
+            ->label('Code shop FlexPay')
+            ->helperText('Shop ouvert par FlexPay sous le compte marchand : l’argent arrive sur ce shop. Vide : paiement sans shop.')
+            ->maxLength(120),
+          TextInput::make('flexpay_api_token')
+            ->label('Jeton FlexPay')
+            ->password()
+            ->revealable(false)
+            ->autocomplete('off')
+            ->placeholder(fn (SiteSettingsService $settings) => filled($settings->get('flexpay_api_token'))
+              ? 'Enregistré — laisser vide pour le conserver'
+              : (filled(config('services.flexpay.token')) ? 'Celui du serveur (.env) — laisser vide pour le garder' : 'Non renseigné'))
+            ->helperText('Chiffré, jamais réaffiché. En beta : le jeton beta de FlexPay.'),
+          TextInput::make('flexpay_gateway_mobile')
+            ->label('Adresse Mobile Money')
+            ->placeholder(fn () => (string) config('services.flexpay.gateway_mobile'))
+            ->helperText('Shop en beta : https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService. Vide : celle du serveur.')
+            ->url()
+            ->maxLength(255),
+          TextInput::make('flexpay_gateway_card')
+            ->label('Adresse carte bancaire')
+            ->placeholder(fn () => (string) config('services.flexpay.gateway_card'))
+            ->helperText('Shop : la même adresse paymentService (type 2). Vide : celle du serveur.')
+            ->url()
+            ->maxLength(255),
+          TextInput::make('flexpay_gateway_check')
+            ->label('Adresse de vérification')
+            ->placeholder(fn () => (string) config('services.flexpay.gateway_check'))
+            ->helperText('Shop en beta : https://beta-corporateapi.flexpaie.com/api/rest/v1/check. Vide : celle du serveur.')
+            ->url()
+            ->maxLength(255),
           Toggle::make('payment_cod_enabled')
             ->label('Paiement à la livraison')
             ->helperText('Aucun encaissement en ligne : le client paie en espèces à réception. Le paiement est confirmé manuellement par l\'admin.')
@@ -258,8 +295,21 @@ class ShopSettings extends Page
 
     // Clé de l'IA : chiffrée, et seulement si une nouvelle a été saisie.
     $key = trim((string) ($data['anthropic_api_key'] ?? ''));
-    unset($data['anthropic_api_key']);
+    $flexPayToken = trim((string) ($data['flexpay_api_token'] ?? ''));
+    unset($data['anthropic_api_key'], $data['flexpay_api_token']);
+
+    foreach (['flexpay_merchant', 'flexpay_shop_code', 'flexpay_gateway_mobile', 'flexpay_gateway_card', 'flexpay_gateway_check'] as $field) {
+      if (array_key_exists($field, $data)) {
+        $data[$field] = filled($data[$field]) ? trim((string) $data[$field]) : null;
+      }
+    }
+
     $settings->setMany($data);
+
+    if ($flexPayToken !== '') {
+      $settings->setFlexPayApiToken($flexPayToken);
+      $this->data['flexpay_api_token'] = null;
+    }
 
     if ($key !== '') {
       $settings->setAnthropicKey($key);
