@@ -548,6 +548,17 @@ class SiteSettingsService
   }
 
   /**
+   * Code du shop FlexPay (sous-compte du marchand) : celui de l'Installation (base), sinon
+   * FLEXPAY_SHOP_CODE du .env. Vide : paiement sans shop.
+   *
+   * @return string|null Code shop
+   */
+  public function flexPayShopCode(): ?string
+  {
+    return $this->flexPayValue('flexpay_shop_code', 'services.flexpay.shop_code');
+  }
+
+  /**
    * FlexPay est prêt quand le marchand et le jeton sont renseignés (base ou .env).
    *
    * @return bool Vrai si prêt

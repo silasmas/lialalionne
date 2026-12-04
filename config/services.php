@@ -42,6 +42,7 @@ return [
         'gateway_card' => env('FLEXPAY_GATEWAY_CARD', 'https://cardpayment.flexpay.cd/v1.1/pay'),
         // Doc FlexPay : le check passe par apicheck.flexpaie.com (pas backend.flexpay.cd).
         'gateway_check' => env('FLEXPAY_GATEWAY_CHECK', 'https://apicheck.flexpaie.com/api/rest/v1/check'),
+        'shop_code' => env('FLEXPAY_SHOP_CODE'),
     ],
 
     'whatsapp' => [

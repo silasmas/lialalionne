@@ -83,6 +83,12 @@ class EnvironmentFileService
         'group' => 'flexpay',
         'placeholder' => 'https://apicheck.flexpaie.com/api/rest/v1/check',
       ],
+      'FLEXPAY_SHOP_CODE' => [
+        'label' => 'FlexPay — Code shop',
+        'type' => 'text',
+        'group' => 'flexpay',
+        'helper' => 'Shop ouvert par FlexPay sous le code marchand : l’argent arrive sur ce shop. Vide : paiement sans shop.',
+      ],
     ];
   }
 

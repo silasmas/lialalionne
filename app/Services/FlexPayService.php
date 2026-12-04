@@ -47,6 +47,7 @@ class FlexPayService
       ->acceptJson()
       ->post($this->settings->flexPayGatewayMobile(), [
         'merchant' => $this->settings->flexPayMerchant(),
+        ...$this->shop(),
         'type' => '1',
         'phone' => $phone,
         'reference' => $reference,
@@ -85,8 +86,28 @@ class FlexPayService
     // Format de la passerelle carte FlexPay (v1.1) : champs en snake_case et
     // jeton dans le corps (« authorization »), comme l'intégration Rachoux
     // Traiteur qui fonctionne en production.
-    $response = Http::timeout(30)
-      ->post($this->settings->flexPayGatewayCard(), [
+    $gateway = $this->settings->flexPayGatewayCard();
+
+    // Shop / API corporate (paymentService) : même service que le Mobile Money, type « 2 »,
+    // jeton dans l'en-tête. Sinon, passerelle carte v1.1, comme avant.
+    $response = str_contains(strtolower($gateway), 'paymentservice')
+      ? Http::timeout(30)->withToken((string) $this->settings->flexPayApiToken())->acceptJson()
+        ->post($gateway, [
+          'merchant' => $this->settings->flexPayMerchant(),
+          ...$this->shop(),
+          'type' => '2',
+          'reference' => $reference,
+          'amount' => $this->formatAmount($order->total),
+          'currency' => strtoupper($order->currency),
+          'description' => 'Commande ' . $order->order_number,
+          'callbackUrl' => route('payment.webhook.flexpay'),
+          'approve_url' => route('checkout.success') . '?session_id=' . $reference,
+          'cancel_url' => $cancelUrl,
+          'decline_url' => $cancelUrl,
+          'home_url' => route('home'),
+        ])
+      : Http::timeout(30)
+      ->post($gateway, [
         'authorization' => 'Bearer ' . $this->settings->flexPayApiToken(),
         'merchant' => $this->settings->flexPayMerchant(),
         'reference' => $reference,
@@ -187,6 +208,18 @@ class FlexPayService
   public function callbackOrderNumber(array $payload): ?string
   {
     return $payload['orderNumber'] ?? null;
+  }
+
+  /**
+   * Champ « shop_code » du corps, seulement quand un code shop est renseigné.
+   *
+   * @return array{shop_code?: string}
+   */
+  private function shop(): array
+  {
+    $code = $this->settings->flexPayShopCode();
+
+    return $code === null ? [] : ['shop_code' => $code];
   }
 
   /**

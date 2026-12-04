@@ -80,6 +80,8 @@ class SystemSetup extends Page
       ?: ($envValues['FLEXPAY_GATEWAY_CARD'] ?? null);
     $envValues['FLEXPAY_GATEWAY_CHECK'] = $settings->get('flexpay_gateway_check')
       ?: ($envValues['FLEXPAY_GATEWAY_CHECK'] ?? null);
+    $envValues['FLEXPAY_SHOP_CODE'] = $settings->get('flexpay_shop_code')
+      ?: ($envValues['FLEXPAY_SHOP_CODE'] ?? null);
 
     $comingSoon = [
       'coming_soon_enabled' => $settings->get('coming_soon_enabled', false),
@@ -298,7 +300,7 @@ class SystemSetup extends Page
     }
 
     // FlexPay : forcer marchand + URLs depuis le formulaire affiché.
-    foreach (['FLEXPAY_MARCHAND', 'FLEXPAY_GATEWAY_MOBILE', 'FLEXPAY_GATEWAY_CARD', 'FLEXPAY_GATEWAY_CHECK'] as $flexKey) {
+    foreach (['FLEXPAY_MARCHAND', 'FLEXPAY_GATEWAY_MOBILE', 'FLEXPAY_GATEWAY_CARD', 'FLEXPAY_GATEWAY_CHECK', 'FLEXPAY_SHOP_CODE'] as $flexKey) {
       if (array_key_exists($flexKey, $raw)) {
         $envPayload[$flexKey] = is_string($raw[$flexKey]) ? trim($raw[$flexKey]) : $raw[$flexKey];
       }
@@ -348,6 +350,11 @@ class SystemSetup extends Page
       if (array_key_exists($envKey, $raw) && filled($raw[$envKey])) {
         $flexSettings[$settingKey] = trim((string) $raw[$envKey]);
       }
+    }
+
+    // Code shop : vide = plus de shop (le paiement repart sur le compte marchand).
+    if (array_key_exists('FLEXPAY_SHOP_CODE', $raw)) {
+      $flexSettings['flexpay_shop_code'] = filled($raw['FLEXPAY_SHOP_CODE']) ? trim((string) $raw['FLEXPAY_SHOP_CODE']) : null;
     }
 
     if ($flexSettings !== []) {

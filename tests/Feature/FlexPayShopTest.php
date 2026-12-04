@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Shop FlexPay : marchand, jeton, code shop et adresses réglés dans l'admin (sinon le .env).
+ * Shop FlexPay : marchand, jeton, code shop et adresses réglés dans Installation (sinon le .env).
  */
 class FlexPayShopTest extends TestCase
 {
@@ -41,8 +41,8 @@ class FlexPayShopTest extends TestCase
       'flexpay_shop_code' => 'shop-lia',
       'flexpay_gateway_mobile' => 'https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService',
       'flexpay_gateway_card' => 'https://beta-corporateapi.flexpaie.com/api/rest/v2/paymentService',
+      'flexpay_api_token' => 'jeton-beta',
     ]);
-    $settings->setFlexPayApiToken('Bearer jeton-beta');
 
     Http::fake(['*' => Http::response(['code' => '0', 'orderNumber' => 'FP-1', 'url' => 'https://pay.test/x'])]);
 
