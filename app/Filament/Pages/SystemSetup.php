@@ -62,6 +62,25 @@ class SystemSetup extends Page
   public function mount(SiteSettingsService $settings, EnvironmentFileService $environment): void
   {
     $envValues = $environment->readEditableValues();
+
+    // Ne jamais préremplir les secrets : un champ vide = conserver la valeur .env.
+    foreach ($environment->editableKeys() as $key => $meta) {
+      if (($meta['type'] ?? 'text') === 'password') {
+        $envValues[$key] = null;
+      }
+    }
+
+    // FlexPay : afficher d'abord les valeurs en base (paramètres boutique).
+    $envValues['FLEXPAY_MARCHAND'] = $settings->flexPayMerchant()
+      ?? $envValues['FLEXPAY_MARCHAND']
+      ?? null;
+    $envValues['FLEXPAY_GATEWAY_MOBILE'] = $settings->get('flexpay_gateway_mobile')
+      ?: ($envValues['FLEXPAY_GATEWAY_MOBILE'] ?? null);
+    $envValues['FLEXPAY_GATEWAY_CARD'] = $settings->get('flexpay_gateway_card')
+      ?: ($envValues['FLEXPAY_GATEWAY_CARD'] ?? null);
+    $envValues['FLEXPAY_GATEWAY_CHECK'] = $settings->get('flexpay_gateway_check')
+      ?: ($envValues['FLEXPAY_GATEWAY_CHECK'] ?? null);
+
     $comingSoon = [
       'coming_soon_enabled' => $settings->get('coming_soon_enabled', false),
       'coming_soon_title' => $settings->comingSoonTitle(),
@@ -94,24 +113,62 @@ class SystemSetup extends Page
   {
     $environment = app(EnvironmentFileService::class);
 
-    $envFields = [];
+    $groupedFields = [
+      'base' => [],
+      'database' => [],
+      'mail' => [],
+      'flexpay' => [],
+    ];
 
     foreach ($environment->editableKeys() as $key => $meta) {
-      $field = TextInput::make($key)
-        ->label($meta['label'])
-        ->placeholder($meta['placeholder'] ?? null);
+      $group = $meta['group'] ?? 'base';
 
-      if (($meta['type'] ?? 'text') === 'password') {
-        $field->password()->revealable();
+      if (($meta['type'] ?? 'text') === 'boolean') {
+        $field = Select::make($key)
+          ->label($meta['label'])
+          ->options(['true' => 'true', 'false' => 'false'])
+          ->native(false);
+      } else {
+        $field = TextInput::make($key)
+          ->label($meta['label'])
+          ->placeholder($meta['placeholder'] ?? null);
+
+        if (($meta['type'] ?? 'text') === 'password') {
+          // Secret non prérempli ; vide à l'enregistrement = conserver le .env.
+          // dehydrated(true) pour que Livewire garde la saisie dans $this->data.
+          $field->password()->revealable()->dehydrated(true);
+        }
+
+        if (($meta['type'] ?? 'text') === 'email') {
+          $field->email();
+        }
+
+        // Pas de ->url() strict : une URL invalide bloquait toute la sauvegarde .env.
       }
 
-      $envFields[] = $field;
+      if (!empty($meta['helper'])) {
+        $field->helperText($meta['helper']);
+      }
+
+      $groupedFields[$group][] = $field;
     }
 
     return $schema->components([
-      Section::make('Fichier .env')
-        ->description('Paramètres de base lus et écrits dans le fichier .env.')
-        ->schema($envFields)
+      Section::make('Application (.env)')
+        ->description('Paramètres généraux lus et écrits dans le fichier .env.')
+        ->schema($groupedFields['base'])
+        ->columns(2),
+      Section::make('Base de données (.env)')
+        ->schema($groupedFields['database'])
+        ->columns(2)
+        ->collapsed(),
+      Section::make('E-mail (.env)')
+        ->schema($groupedFields['mail'])
+        ->columns(2)
+        ->collapsed(),
+      Section::make('FlexPay')
+        ->description('Identifiants stockés en paramètres boutique (base) — survivent aux déploiements. Une copie .env est aussi écrite en secours.')
+        ->schema($groupedFields['flexpay'])
         ->columns(2),
       Section::make('Coming Soon')
         ->description('Affiche une page « bientôt disponible » et bloque la boutique publique.')
@@ -209,25 +266,55 @@ class SystemSetup extends Page
    * @param EnvironmentFileService $environment Service .env
    * @return void
    */
-  public function save(SetupService $setup, EnvironmentFileService $environment): void
+  public function save(SetupService $setup, EnvironmentFileService $environment, SiteSettingsService $settings): void
   {
-    $data = $this->form->getState();
-    $envKeys = array_keys($environment->editableKeys());
+    // Source de vérité = état Livewire brut ($this->data). getState() Filament
+    // peut omettre des champs (password dehydraté, sections non touchées).
+    $raw = is_array($this->data) ? $this->data : [];
+    $data = $raw;
+
+    try {
+      $data = array_merge($raw, $this->form->getState());
+    } catch (\Throwable) {
+      // On continue avec $raw si la validation Filament bloque partiellement.
+    }
+
+    $passwordKeys = ['DB_PASSWORD', 'MAIL_PASSWORD', 'FLEXPAY_API_TOKEN'];
     $envPayload = [];
 
-    foreach ($envKeys as $key) {
-      if (array_key_exists($key, $data)) {
-        $envPayload[$key] = $data[$key];
+    foreach (array_keys($environment->editableKeys()) as $key) {
+      if (!array_key_exists($key, $raw) && !array_key_exists($key, $data)) {
+        continue;
       }
+
+      $value = $raw[$key] ?? $data[$key] ?? null;
+
+      // Champ secret vide = conserver la valeur déjà dans le .env.
+      if (in_array($key, $passwordKeys, true) && !filled($value)) {
+        continue;
+      }
+
+      $envPayload[$key] = is_string($value) ? $value : (is_scalar($value) || $value === null ? $value : null);
+    }
+
+    // FlexPay : forcer marchand + URLs depuis le formulaire affiché.
+    foreach (['FLEXPAY_MARCHAND', 'FLEXPAY_GATEWAY_MOBILE', 'FLEXPAY_GATEWAY_CARD', 'FLEXPAY_GATEWAY_CHECK'] as $flexKey) {
+      if (array_key_exists($flexKey, $raw)) {
+        $envPayload[$flexKey] = is_string($raw[$flexKey]) ? trim($raw[$flexKey]) : $raw[$flexKey];
+      }
+    }
+
+    if (filled($raw['FLEXPAY_API_TOKEN'] ?? null)) {
+      $envPayload['FLEXPAY_API_TOKEN'] = (string) $raw['FLEXPAY_API_TOKEN'];
     }
 
     $envResult = $setup->saveEnvironment($envPayload);
     $comingSoonResult = $setup->saveComingSoonSettings([
-      'coming_soon_enabled' => $data['coming_soon_enabled'] ?? false,
-      'coming_soon_title' => $data['coming_soon_title'] ?? '',
-      'coming_soon_message' => $data['coming_soon_message'] ?? '',
-      'coming_soon_launch_at' => $data['coming_soon_launch_at'] ?? null,
-      'coming_soon_bypass_secret' => $data['coming_soon_bypass_secret'] ?? null,
+      'coming_soon_enabled' => (bool) ($data['coming_soon_enabled'] ?? $raw['coming_soon_enabled'] ?? false),
+      'coming_soon_title' => (string) ($data['coming_soon_title'] ?? $raw['coming_soon_title'] ?? ''),
+      'coming_soon_message' => (string) ($data['coming_soon_message'] ?? $raw['coming_soon_message'] ?? ''),
+      'coming_soon_launch_at' => $data['coming_soon_launch_at'] ?? $raw['coming_soon_launch_at'] ?? null,
+      'coming_soon_bypass_secret' => $data['coming_soon_bypass_secret'] ?? $raw['coming_soon_bypass_secret'] ?? null,
     ]);
 
     if (!$envResult['success']) {
@@ -242,7 +329,63 @@ class SystemSetup extends Page
       return;
     }
 
-    Notification::make()->success()->title('Paramètres enregistrés')->send();
+    // FlexPay : source de vérité = table settings (survit aux déploiements).
+    $flexSettings = [];
+
+    if (array_key_exists('FLEXPAY_MARCHAND', $raw)) {
+      $flexSettings['flexpay_merchant'] = trim((string) $raw['FLEXPAY_MARCHAND']);
+    }
+
+    if (filled($raw['FLEXPAY_API_TOKEN'] ?? null)) {
+      $flexSettings['flexpay_api_token'] = (string) $raw['FLEXPAY_API_TOKEN'];
+    }
+
+    foreach ([
+      'FLEXPAY_GATEWAY_MOBILE' => 'flexpay_gateway_mobile',
+      'FLEXPAY_GATEWAY_CARD' => 'flexpay_gateway_card',
+      'FLEXPAY_GATEWAY_CHECK' => 'flexpay_gateway_check',
+    ] as $envKey => $settingKey) {
+      if (array_key_exists($envKey, $raw) && filled($raw[$envKey])) {
+        $flexSettings[$settingKey] = trim((string) $raw[$envKey]);
+      }
+    }
+
+    if ($flexSettings !== []) {
+      $settings->setMany($flexSettings);
+    }
+
+    // Recharge depuis le .env réel pour confirmer la persistance à l'écran.
+    $freshEnv = $environment->readEditableValues();
+    $tokenSaved = $settings->flexPayApiToken() !== null
+      || filled($freshEnv['FLEXPAY_API_TOKEN'] ?? null);
+
+    foreach ($environment->editableKeys() as $key => $meta) {
+      if (($meta['type'] ?? 'text') === 'password') {
+        $freshEnv[$key] = null;
+      }
+    }
+
+    $this->form->fill(array_merge($freshEnv, [
+      'coming_soon_enabled' => $data['coming_soon_enabled'] ?? false,
+      'coming_soon_title' => $data['coming_soon_title'] ?? '',
+      'coming_soon_message' => $data['coming_soon_message'] ?? '',
+      'coming_soon_launch_at' => $data['coming_soon_launch_at'] ?? null,
+      'coming_soon_bypass_secret' => $data['coming_soon_bypass_secret'] ?? null,
+    ]));
+
+    $merchant = (string) ($settings->flexPayMerchant() ?? $freshEnv['FLEXPAY_MARCHAND'] ?? '');
+    $body = $merchant !== ''
+      ? "FlexPay marchand : {$merchant} (enregistré en paramètres boutique)."
+      : 'FlexPay marchand encore vide — le paiement restera en mode simulation.';
+    $body .= $tokenSaved
+      ? ' Jeton API présent.'
+      : ' Jeton API manquant : collez-le puis enregistrez.';
+
+    Notification::make()
+      ->success()
+      ->title('Paramètres enregistrés')
+      ->body($body)
+      ->send();
   }
 
   /**

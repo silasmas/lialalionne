@@ -39,7 +39,11 @@ class PaymentService
    */
   public function initiate(Order $order): array
   {
-    if (!$this->settings->isPaymentMethodEnabled($order->payment_method)) {
+    $isInStoreCod = $order->payment_method === PaymentMethod::Cod
+      && $order->fulfillment_type === 'pickup'
+      && $this->settings->isInStorePaymentEnabled();
+
+    if (!$this->settings->isPaymentMethodEnabled($order->payment_method) && !$isInStoreCod) {
       throw ValidationException::withMessages([
         'payment' => 'Cette méthode de paiement n\'est pas disponible.',
       ]);
@@ -182,10 +186,22 @@ class PaymentService
    */
   public function verifyAndConfirmFlexPay(Order $order): Order
   {
+    if ($order->status === OrderStatus::Paid) {
+      return $order->fresh(['items', 'addresses', 'payment']);
+    }
+
     $flexOrderNumber = $order->payment?->metadata['flexpay_order_number'] ?? null;
 
-    if (!$flexOrderNumber || !$this->flexPayService->isConfigured()) {
-      return $order->fresh(['items', 'addresses', 'payment']);
+    if (!$flexOrderNumber) {
+      throw ValidationException::withMessages([
+        'payment' => 'Aucune transaction FlexPay à vérifier. Relancez le paiement Mobile Money.',
+      ]);
+    }
+
+    if (!$this->flexPayService->isConfigured()) {
+      throw ValidationException::withMessages([
+        'payment' => 'La passerelle FlexPay n\'est pas configurée.',
+      ]);
     }
 
     $check = $this->flexPayService->checkTransaction($flexOrderNumber);

@@ -70,7 +70,7 @@
     </div>
 
     <section class="mb-6 rounded-lg border border-stone-800 bg-stone-900 p-5">
-      <h2 class="mb-4 text-lg font-semibold text-brand-300">1. Paramètres de base (.env)</h2>
+      <h2 class="mb-4 text-lg font-semibold text-brand-300">1. Paramètres .env (site, BDD, e-mail, FlexPay)</h2>
       <form wire:submit.prevent="saveEnvironment" class="grid gap-3 sm:grid-cols-2">
         @foreach ($editableKeys as $key => $meta)
           <div>
