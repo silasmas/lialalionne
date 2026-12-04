@@ -361,6 +361,7 @@ class CheckoutPage extends Component
   {
     if (
       $this->checkoutPhase !== 'mobile_money'
+      || $this->mobileMoneyFailed
       || !$this->mobileMoneyPushSent
       || !$this->pendingOrderNumber
       || $this->isCheckingMobileMoneyPayment
